@@ -67,7 +67,7 @@ This is why a point from video needs only hits, bounces, screens and player posi
 
 ## Add a point
 
-Put the file in `site/points/` and list it in `site/points/list.js`. With more than one in the list, the page shows a button to switch between them, and `#point-<id>` opens one directly.
+Put the file in `site/points/` and list it in `site/points/list.js`. The page offers every listed point in its drop-downs, the clubs shuffle through all of them, and `#point-<id>` opens one directly.
 
 ## Check a point
 

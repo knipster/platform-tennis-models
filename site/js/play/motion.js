@@ -19,7 +19,7 @@ function track(keys, j) {
   for (let i = 0; i < n; i++) m.push(i === 0 || i === n - 1 ? 0 : d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]));
   return (q) => { if (q <= t[0]) return y[0]; if (q >= t[n - 1]) return y[n - 1]; let i = 0; while (q > t[i + 1]) i++; const h = t[i + 1] - t[i], u = (q - t[i]) / h, a = u * u * (3 - 2 * u); return y[i] + (y[i + 1] - y[i]) * a + h * (m[i] * (u * (1 - u) * (1 - u)) - m[i + 1] * (u * u * (1 - u))); };
 }
-function blur(a, s) { const w = Math.ceil(s * 3), k = []; let sum = 0; for (let i = -w; i <= w; i++) { const g = Math.exp(-0.5 * (i / s) ** 2); k.push(g); sum += g; } return a.map((_, i) => { let v = 0; for (let j = -w; j <= w; j++) v += a[clamp(i + j, 0, a.length - 1)] * k[j + w]; return v / sum; }); }
+function blur(a, s) { const w = Math.ceil(s * 3), k = []; let sum = 0; for (let i = -w; i <= w; i++) { const g = Math.exp(-0.5 * (i / s) ** 2); k.push(g); sum += g; } const L = a.length - 1, out = new Array(L + 1); for (let i = 0; i <= L; i++) { let v = 0; for (let j = -w; j <= w; j++) { const q = i + j; v += a[q < 0 ? 0 : q > L ? L : q] * k[j + w]; } out[i] = v / sum; } return out; }
 // keys of [t, ...numbers], smooth through every key
 function keyed(K, t, get, n) {
   if (t <= K[0][0]) return get(K[0]); const L = K.length - 1; if (t >= K[L][0]) return get(K[L]); let i = 0; while (t > K[i + 1][0]) i++;
@@ -27,11 +27,12 @@ function keyed(K, t, get, n) {
   for (let j = 0; j < n; j++) { const ma = i ? (B[j] - P[j]) / (b[0] - pt) : 0, mb = i < L - 1 ? (Q[j] - A[j]) / (qt - a[0]) : 0; out.push((2 * u3 - 3 * u2 + 1) * A[j] + (u3 - 2 * u2 + u) * h * ma + (3 * u2 - 2 * u3) * B[j] + (u3 - u2) * h * mb); } return out;
 }
 
-export function bake(point) {
-  const ball = new BallPath(point.ball), T = point.length || ball.end + 2, N = Math.ceil(T * FPS) + 1, hits = point.ball.filter(e => e.type === 'hit'), toss = point.ball.find(e => e.type === 'toss');
-  const midway = point.ball[0].type === 'air'; // the film starts in the middle of a rally
+const PATHS = new WeakMap(); // a point's flight, kept so that working out its players one by one does not repeat it
+export function bake(point, only = null) { // only: work out one player, by id, so a long point can be prepared a little at a time
+  const ball = PATHS.get(point) || new BallPath(point.ball), T = point.length || ball.end + 2, N = Math.ceil(T * FPS) + 1, hits = point.ball.filter(e => e.type === 'hit'), toss = point.ball.find(e => e.type === 'toss');
+  PATHS.set(point, ball); const midway = point.ball[0].type === 'air'; // the film starts in the middle of a rally
   const bx = []; for (let i = 0; i < N; i++) bx.push(ball.at(clamp(i / FPS, ball.start, ball.end)));
-  const players = point.players.map((pl) => {
+  const players = point.players.filter(p => !only || p.id === only).map((pl) => {
     const s = (pl.height || 5.8) / 5.8, m = pl.hand === 'left' ? -1 : 1, F0 = pl.end === 'near' ? Math.PI : 0, data = new Float32Array(N * POSE);
     const kx = track(pl.track, 1), kz = track(pl.track, 2); let X = [], Z = []; for (let i = 0; i < N; i++) { X.push(kx(i / FPS)); Z.push(kz(i / FPS)); } X = blur(X, 4); Z = blur(Z, 4);
     const vel = (i) => { const a = clamp(i - 1, 0, N - 1), b = clamp(i + 1, 0, N - 1); return [(X[b] - X[a]) * FPS / (b - a || 1), (Z[b] - Z[a]) * FPS / (b - a || 1)]; };

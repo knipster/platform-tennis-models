@@ -19,7 +19,7 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 | `#fly-by` | The fly-by of the four-court club |
 | `#point` | Four players play a ten-shot point, with seven cameras, slow motion and the ball's flight |
 
-Players are on court in the club scenes too. **Options > Players on court** clears them.
+In the clubs every court plays its own point. **Courts** opens a list with one drop-down for each court: shuffle, one point over and over, or no point, and one that sets them all. While it is open a number stands over each court. Shuffle is the default. It draws a point at random, never the same one twice running, and the players walk to their places in between.
 
 `four-court-fly-by.mp4` is the fly-by as a video, 50 seconds at 1920x1080, filmed before the players were added.
 
@@ -48,8 +48,10 @@ A point is a small JSON file of player positions, hits, bounces and screens. [do
 
 - `site/js/play/` plays a point: `path.js` the ball, `strokes.js` the swings, `motion.js` the movement, `figure.js` the players. `site/points/` holds the points
 
+- `site/js/club.js` runs the clubs' courts. A court's setting is a programme that is asked for the next point, so a game or a match can be added as another one. Players far from the camera are drawn with fewer triangles and move less often, and courts out of the picture only keep time
 - `site/js/court.js` builds the court, `hut.js` the huts, `props.js` the firepit and furniture, `nature.js` the sky, snow, trees and fire
 - `site/js/scenes.js` lays out each place and holds the fly-by route
 - `site/js/kit.js` holds the materials and lighting, and `textures.js` makes every texture in code
 - `site/lib/` is three.js 0.187.0, under its own MIT licence
+- `tools/clubtest.mjs` plays ten minutes on six courts and checks the shuffle and the walks between points
 - `tools/` renders stills and video and runs the tests without a browser. Run `npm install` first. On Linux, start the renderers through `tools/x.sh`, which needs `xvfb`; video also needs `ffmpeg`.

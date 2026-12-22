@@ -1,0 +1,21 @@
+// Plays the clubs for ten minutes without drawing them, and checks the shuffle, the choices and the walks between points: node tools/clubtest.mjs
+import './render.mjs'; import { Club } from '../site/js/club.js'; import { POSE, I } from '../site/js/play/motion.js'; import { POINTS } from '../site/points/list.js'; import { DECK_H } from '../site/js/kit.js'; import * as THREE from 'three';
+let bad = 0; const ok = (n, v, more = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, more); }; let seed = +process.argv[2] || 7; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const X = 36, Z = 34, site = { courts: [-Z, Z].flatMap(z => [-X, 0, X].map(x => ({ x, z, group: new THREE.Group() }))) }, club = new Club(site, POINTS, { random }); club.ready(true);
+ok('every court opens on a point', club.courts.every(c => c.at >= 0)); ok('courts start at different moments', new Set(club.courts.map(c => c.t.toFixed(1))).size === 6, club.courts.map(c => c.t.toFixed(1)).join(' '));
+// watch the figures from beside the courts, so all of them are drawn in full
+const cam = new THREE.PerspectiveCamera(70, 1.6, 0.25, 1500), last = {}, count = POINTS.map(() => 0); let again = 0, turns = 0, body = 0, foot = 0, apart = 9, wall = 9, walks = [], hand = 0, bodyAt = ''; const poses = club.courts.map(() => []), was = club.courts.map(c => c.at);
+club.figure = (c, w) => ({ s: 1, head: { scale: { setScalar() { } } }, root: {}, pose: (P) => { poses[c.i][w] = Float32Array.from(P); } }); club.courts.forEach(c => { c.people = [0, 1, 2, 3].map(() => ({ isFar: true })); }); club.hide = () => { }; for (const c of club.courts) c.box = { distanceToPoint: () => 1 }; THREE.Frustum.prototype.intersectsBox = () => true;
+for (let f = 0; f < 600 * 60; f++) {
+  club.tick(1 / 60); if (f % 2 === 0) club.see(cam, 1500); else continue;
+  for (const c of club.courts) {
+    if (c.at !== was[c.i]) { turns++; count[c.at]++; if (c.at === was[c.i]) again++; was[c.i] = c.at; } const P = poses[c.i], L = last[c.i];
+    if (c.walk) { if (c.walk !== c.w0) { c.w0 = c.walk; walks.push(c.walk.T); } for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) apart = Math.min(apart, Math.hypot(P[i][0] - P[j][0], P[i][2] - P[j][2])); }
+    if (L) P.forEach((p, i) => { const q = L.P[i], v = Math.hypot(p[0] - q[0], p[2] - q[2]) * 30; if (c.walk || L.walk) { if (v > body) { body = v; bodyAt = `court ${c.i + 1} t ${c.t.toFixed(2)}`; } hand = Math.max(hand, Math.hypot(p[I.pad] - q[I.pad], p[I.pad + 1] - q[I.pad + 1], p[I.pad + 2] - q[I.pad + 2]) * 30); for (const o of [I.footL, I.footR]) { wall = Math.min(wall, 15 - Math.abs(p[o]), 30 - Math.abs(p[o + 2]), Math.abs(p[o + 2])); if (p[o + 1] < 0.004 && q[o + 1] < 0.004) foot = Math.max(foot, Math.hypot(p[o] - q[o], p[o + 2] - q[o + 2])); } } }); last[c.i] = { P: P.slice(), walk: c.walk };
+  }
+}
+ok('no court repeats a point straight away', again === 0, `${turns} points played: ${count.join(' ')}`); ok('every point comes up', count.every(n => n > 0));
+ok('the break between points is short', Math.max(...walks) < 11, `${Math.min(...walks).toFixed(1)} to ${Math.max(...walks).toFixed(1)} s, usually ${walks.sort((a, b) => a - b)[walks.length >> 1].toFixed(1)}`); ok('nobody jumps', body < 9, `fastest ${body.toFixed(1)} ft/s, ${bodyAt}`); ok('paddles do not jump', hand < 16, `${hand.toFixed(1)} ft/s`); ok('walkers keep apart', apart > 1.6, apart.toFixed(1) + ' ft'); ok('planted feet stay put', foot < 0.03, (foot * 12).toFixed(2) + ' in'); ok('walkers stay on their side, inside the screens', wall > 0.3, wall.toFixed(1) + ' ft');
+// choices
+const step = (s) => { for (let i = 0; i < s * 30; i++) club.tick(1 / 30); }; club.set(1, 'none'); club.set(2, 'every-corner'); step(120); ok('no point stays empty', club.courts[1].at < 0); ok('a chosen point stays', POINTS[club.courts[2].at].id === 'every-corner'); const k = club.courts[2].at, t = club.courts[2].t; club.set(2, 'shuffle'); ok('going to shuffle does not cut a point short', club.courts[2].at === k && club.courts[2].t === t && club.courts[2].next !== k); club.set(1, 'shuffle'); step(1); ok('an empty court fills again', club.courts[1].at >= 0); club.set(0, 'gone'); ok('an unknown choice becomes shuffle', club.choices[0] === 'shuffle');
+console.log(bad ? bad + ' to fix' : 'all good'); process.exit(bad ? 1 : 0);
