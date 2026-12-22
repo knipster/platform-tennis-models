@@ -123,9 +123,9 @@ function doorLeaf(frame) { // hinge at the origin, leaf runs along +z
   const w = new Batch(); wireQuad(w, -0.06, t, W - t, 1.35, H - 0.05); return { ...b.geometries(), wire: w.geometries().wire };
 }
 
-/* opts: scheme, doors ['+x','-x'], stairs [...], struts [...], number, underside, open (0..1) */
+/* opts: scheme, doors ['+x','-x'], stairs [...], struts [...], number, open (0..1) */
 export function createCourt(opts = {}) {
-  const o = { scheme: 'blue', doors: ['+x', '-x'], stairs: [], struts: ['+x', '-x'], number: null, underside: false, open: 1, hatch: 1, ...opts };
+  const o = { scheme: 'blue', doors: ['+x', '-x'], stairs: [], struts: ['+x', '-x'], number: null, open: 1, hatch: 1, ...opts };
   const S = SCHEMES[o.scheme], G = new THREE.Group(), mm = materials(), get = (k, f) => cache[k] ||= f();
   const K = o.scheme + S.frame, turn = (g) => { g.rotation.y = Math.PI; return g; };
   const deckMat = courtDeckMaterial(S, SPEC.planks);
@@ -147,7 +147,8 @@ export function createCourt(opts = {}) {
   for (const s of [0, 1]) { const g = meshes(e.geo), w = new THREE.Mesh(e.wire, mm.wire); w.renderOrder = 4; g.add(w); structure.add(s ? turn(g) : g); }
   G.add(meshes(get('net', netParts)));
   const bs = get('base' + K + o.hatch, () => base(S.frame, o.hatch)); G.add(meshes(bs.rim)); out.skirt = meshes(bs.skirt); G.add(out.skirt);
-  if (o.underside) { out.under = meshes(get('under', under), { cast: false }); out.under.visible = false; G.add(out.under); }
+  // take the skirting off to see what holds the deck up, which is built the first time it is wanted
+  out.setSkirt = (on) => { out.skirt.visible = on; if (!on && !out.under) { out.under = meshes(get('under', under), { cast: false }); G.add(out.under); } if (out.under) out.under.visible = !on; };
 
   // snowboards, hinged at the top
   const bays = [], add = (x, z, len, ry) => bays.push([x, z, len, ry]);
@@ -160,7 +161,7 @@ export function createCourt(opts = {}) {
   out.setBoards(0); bays.forEach((_, i) => boards.setColorAt(i, col.set(S.board).multiplyScalar(0.85 + ((i * 37) % 10) / 30))); G.add(boards); out.boards = boards;
   out.setDoors = (t) => { for (const d of doors) d.rotation.y = t * d.userData.max; }; out.setDoors(o.open);
   out.lamps = []; for (const s of [-1, 1]) for (const z of SPEC.lightZ) out.lamps.push(new THREE.Vector3(s * 13.2, SPEC.lightY - 0.45, z));
-  out.setScheme = (k) => { const c = SCHEMES[k]; deckMat.userData.u.uC.value.set(c.court); deckMat.userData.u.uS.value.set(c.sur); bays.forEach((_, i) => boards.setColorAt(i, col.set(c.board).multiplyScalar(0.85 + ((i * 37) % 10) / 30))); boards.instanceColor.needsUpdate = true; };
+  out.setScheme = (k) => { out.scheme = k; const c = SCHEMES[k]; deckMat.userData.u.uC.value.set(c.court); deckMat.userData.u.uS.value.set(c.sur); bays.forEach((_, i) => boards.setColorAt(i, col.set(c.board).multiplyScalar(0.85 + ((i * 37) % 10) / 30))); boards.instanceColor.needsUpdate = true; };
   return out;
 }
 export function clearCourtCache() { for (const k of Object.keys(cache)) delete cache[k]; }

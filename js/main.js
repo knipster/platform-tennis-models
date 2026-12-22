@@ -18,7 +18,8 @@ try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 
 /* --------------------------------------------------------------- set up */
 let ratio = Math.min(devicePixelRatio || 1, 2);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); view.size(w, h, h * ratio); view.cam.setViewOffset(w, h, 0, Math.round((mode === 'fly' ? $('flybar') : mode === 'point' ? $('pointbar') : $('dock')).offsetHeight * 0.36 + (w <= 700 ? $('picker').offsetHeight * 0.5 : 0)), w, h); /* centre the scene in the part of the screen the controls leave free */ view.fov(view.baseFov || 50); }
+const bar = () => (mode === 'fly' ? $('flybar') : mode === 'point' ? $('pointbar') : $('dock')).offsetHeight;
+function resize() { const w = innerWidth, h = innerHeight, b = bar(); document.documentElement.style.setProperty('--bar', b + 'px'); /* the panels stand on whichever bar is showing */ renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); view.size(w, h, h * ratio); view.cam.setViewOffset(w, h, 0, Math.round(b * 0.36 + (w <= 700 ? $('picker').offsetHeight * 0.5 : 0)), w, h); /* centre the scene in the part of the screen the controls leave free */ view.fov(view.baseFov || 50); }
 const shade = () => { renderer.shadowMap.needsUpdate = true; };
 function setLight(t, move = true) { light = t; view.sky.set(t); if (move) $('light').value = Math.round(t * 100); $('light').setAttribute('aria-valuetext', t < 0.25 ? 'Day' : t < 0.6 ? 'Sunset' : t < 0.92 ? 'Dusk' : 'Night'); shade(); }
 
@@ -30,7 +31,7 @@ function goCam(i, jump) {
 function setMode(m) {
   mode = m; body.dataset.mode = m; $('walk').setAttribute('aria-pressed', m === 'walk'); orbit.enabled = m === 'orbit'; tween = null; idle = false; resize();
   if (m === 'walk') { if (touch) { openPicker(false); openPanel(false); } walker = new Walker(view.site); view.baseFov = 68; view.fov(68); $('hint').textContent = touch ? 'Left thumb walks. Drag anywhere else to look round.' : 'W A S D or arrow keys to walk. Drag to look round.'; hint(); }
-  if (m === 'point') { orbit.enabled = true; playing = true; view.setPlayers(true); $('pplay').textContent = 'Pause'; } else { view.rate = 1; view.plays.forEach(p => { if (p.lines) p.lines.visible = false; }); }
+  if (m === 'point') { orbit.enabled = true; playing = true; view.setPlayers(true); $('pplay').textContent = 'Pause'; } else { view.rate = 1; view.setPlayers(false); }
   view.club?.labels(!$('picker').hidden && m !== 'fly');
   if (m === 'fly') { playing = true; $('play').textContent = 'Pause'; }
 }
@@ -55,9 +56,9 @@ function pointOptions() {
   return [['Made-up points', POINTS.filter(q => !film(q))], ['From video', POINTS.filter(film)]].filter(g => g[1].length).map(([label, list]) => { const g = document.createElement('optgroup'); g.label = label; g.append(...opts(list)); return g; });
 }
 // --- what each court of a club plays
-let rows = [];
+let rows = [], one = false; const MORE = ['more', 'pmore', 'fmore']; // the Options button on each bar
 function picker() {
-  const club = view.club, box = $('picker'); $('courts').hidden = !club; rows = []; box.replaceChildren(); if (!club) { openPicker(false); return; }
+  const club = view.club, box = $('picker'); one = club?.courts.length === 1; $('courts').hidden = !club || one; $('one').hidden = !one; rows = []; box.replaceChildren(); if (!club || one) { openPicker(false); if (one) { $('onepick').value = club.choices[0]; club.labels(false); } return; }
   const row = (label, name, first) => { const l = document.createElement('label'), b = document.createElement('b'), s = document.createElement('span'), pick = document.createElement('select'), now = document.createElement('small'); l.className = 'ct'; b.textContent = label; pick.setAttribute('aria-label', name); pick.append(...first, option('shuffle', 'Shuffle'), option('none', 'No point'), ...pointOptions()); s.append(pick, now); l.append(b, s); box.append(l); return { l, pick, now }; };
   const mixed = option('', 'Mixed'); mixed.disabled = mixed.hidden = true; const all = row('All courts', 'All courts', [mixed]); all.l.classList.add('all'); all.now.hidden = true;
   const every = () => { const c = club.choices; all.pick.value = c.every(v => v === c[0]) ? c[0] : ''; };
@@ -66,26 +67,28 @@ function picker() {
   const say = (c) => { const n = rows[c.i].now; n.hidden = c.choice !== 'shuffle'; n.textContent = c.at >= 0 ? 'Now: ' + nameOf(club.points[c.walk ? c.walk.to : c.at]) : ''; }; club.onchange = say; club.courts.forEach(say); every(); club.labels(!box.hidden);
 }
 function openPicker(on) { $('picker').hidden = !on; $('courts').setAttribute('aria-expanded', on); if (on) openPanel(false); view.club?.labels(on); resize(); }
-function openPanel(on) { $('panel').hidden = !on; $('more').setAttribute('aria-expanded', on); if (on) openPicker(false); }
+function openPanel(on) { $('panel').hidden = !on; for (const b of MORE) $(b).setAttribute('aria-expanded', on); if (on) openPicker(false); }
 
+// how the courts of each place are set, kept while the page is open
+const looks = {}, look = () => looks[view.id] ||= { boards: false, skirt: false, doors: true, scheme: null };
+function dress() { const L = look(); for (const c of view.site.courts) { if (L.scheme) c.setScheme(L.scheme); if (L.boards) c.setBoards(0.95); if (L.skirt) c.setSkirt(false); if (!L.doors) c.setDoors(0); } }
 function panel() {
-  const s = view.site, c = s.single, out = [];
-  if (c) out.push(`<fieldset><legend>Court paint</legend><div class="sw">${Object.entries(SCHEMES).map(([k, v]) => `<button type="button" data-scheme="${k}" aria-pressed="${k === c.scheme}"><i style="background:linear-gradient(90deg,${v.sur} 22%,${v.court} 22% 78%,${v.sur} 78%)"></i>${v.name}</button>`).join('')}</div></fieldset>`);
+  const s = view.site, L = look(), out = [];
+  if (s.courts.length) out.push(`<fieldset><legend>Court paint</legend><div class="sw">${Object.entries(SCHEMES).map(([k, v]) => `<button type="button" data-scheme="${k}" aria-pressed="${k === s.courts[0].scheme}"><i style="background:linear-gradient(90deg,${v.sur} 22%,${v.court} 22% 78%,${v.sur} 78%)"></i>${v.name}</button>`).join('')}</div></fieldset>`); // one setting for every court of the place
   const t = (id, label, on) => `<label class="tg"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
-  if (s.dims) out.push(t('dims', 'Show measurements', false), t('boards', 'Swing the snowboards open', false), t('skirt', 'Take the skirting off', false));
-  if (s.courts.some(c => c.doors.length)) out.push(t('doors', 'Doors open', true));
-  if (s.matches.length) out.push(t('players', 'Players on court', view.players));
+  if (s.dims) out.push(t('dims', 'Show measurements', !!dims?.parent)); // drawn round one court, so the clubs go without
+  if (s.courts.length) out.push(t('boards', 'Swing the snowboards open', L.boards), t('skirt', 'Take the skirting off', L.skirt), t('doors', 'Doors open', L.doors));
   out.push(t('snow', 'Falling snow', view.flurry.visible)); $('panelin').innerHTML = out.join('');
 }
 $('panelin').addEventListener('change', (e) => {
-  const on = e.target.checked, s = view.site; if (e.target.id === 'snow') view.flurry.visible = on; if (e.target.id === 'players') { view.setPlayers(on); shade(); }
+  const on = e.target.checked, s = view.site; if (e.target.id === 'snow') view.flurry.visible = on; if (['boards', 'skirt', 'doors'].includes(e.target.id)) look()[e.target.id] = on;
   if (e.target.id === 'dims') { if (on) { dims ||= createDims(); s.root.add(dims); fitDims(); if (mode === 'orbit') goCam(s.cams.findIndex(c => c.name === 'Straight down')); } else dims?.removeFromParent(); }
   if (e.target.id === 'boards') swing(0, 1, on, v => s.courts.forEach(c => c.setBoards(v * 0.95))); if (e.target.id === 'doors') swing(0, 1, on, v => s.courts.forEach(c => c.setDoors(v)));
-  if (e.target.id === 'skirt') { s.single.skirt.visible = !on; s.single.under.visible = on; shade(); if (on && mode === 'orbit') flyTo([31, 4.6, 41], [0, 1.6, 4], 44); }
+  if (e.target.id === 'skirt') { s.courts.forEach(c => c.setSkirt(!on)); shade(); if (on && mode === 'orbit' && s.dims) flyTo([31, 4.6, 41], [0, 1.6, 4], 44); }
 });
 const fitDims = () => dims?.userData.sprites.forEach(m => m.scale.copy(m.userData.base).multiplyScalar(Math.min(1, Math.max(0.62, innerWidth / 900)) * Math.tan(view.cam.fov * Math.PI / 360) / 0.466));
 function flyTo(p, q, f) { tween = { t: 0, p0: view.cam.position.clone(), q0: orbit.target.clone(), f0: view.baseFov || 50, p1: new THREE.Vector3(...p), q1: new THREE.Vector3(...q), f1: f }; }
-$('panelin').addEventListener('click', (e) => { const b = e.target.closest('[data-scheme]'); if (!b) return; const c = view.site.single; c.setScheme(b.dataset.scheme); c.scheme = b.dataset.scheme; for (const x of $('panelin').querySelectorAll('[data-scheme]')) x.setAttribute('aria-pressed', x === b); });
+$('panelin').addEventListener('click', (e) => { const b = e.target.closest('[data-scheme]'); if (!b) return; look().scheme = b.dataset.scheme; view.site.courts.forEach(c => c.setScheme(b.dataset.scheme)); for (const x of $('panelin').querySelectorAll('[data-scheme]')) x.setAttribute('aria-pressed', x === b); });
 const swings = new Set(); function swing(a, b, on, f) { const s = { t: 0, f: (k) => f(on ? k : 1 - k) }; swings.add(s); }
 
 /* -------------------------------------------------------------- loading */
@@ -97,9 +100,9 @@ async function open(id, { fly = false, point = false, push = true } = {}) { // p
   if (view?.id !== id) {
     $('load').hidden = false; $('loadmsg').textContent = `Building ${SCENES[id].title.toLowerCase()}`; await wait(); dims?.removeFromParent(); swings.clear();
     if (!view) { view = new View(renderer, { shadow: touch ? 1536 : 2048 }); orbit = new OrbitControls(view.cam, canvas); Object.assign(orbit, { enableDamping: true, dampingFactor: 0.07, minDistance: 4, maxDistance: 300, maxPolarAngle: 1.52, rotateSpeed: touch ? 0.55 : 0.7, zoomSpeed: 0.9 }); orbit.addEventListener('start', () => { idle = false; tween = null; if (chase || cut >= 0) { chase = null; cut = -1; $('seat').textContent = 'Your own view'; } }); }
-    view.load(id); picker(); while (view.club && !view.club.ready()) await new Promise(r => setTimeout(r)); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
+    view.load(id); dress(); picker(); while (view.club && !view.club.ready()) await new Promise(r => setTimeout(r)); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
   }
-  setLight(light); if (fly) { flyT = 0; setMode('fly'); } else if (point) { const n = Math.max(0, POINTS.findIndex(q => q.id === point)); view.choose(n); $('pick').value = POINTS[n].id; if (!view.players) { view.setPlayers(true); panel(); } setMode('point'); $('pscrub').max = view.plays[0].length * 20; setRate(0); view.playAt(0); flights($('flights').getAttribute('aria-pressed') === 'true'); setSeat(seat, true); pointBar(); } else { setMode('orbit'); idle = !calm; goCam(0, true); }
+  setLight(light); if (fly) { flyT = 0; setMode('fly'); } else if (point) { const n = Math.max(0, POINTS.findIndex(q => q.id === point)); view.choose(n); $('pick').value = POINTS[n].id; setMode('point'); $('pscrub').max = view.plays[0].length * 20; setRate(0); view.playAt(0); flights($('flights').getAttribute('aria-pressed') === 'true'); setSeat(seat, true); pointBar(); } else { setMode('orbit'); idle = !calm; goCam(0, true); }
   view.club?.see(view.cam, view.h); renderer.compile(view.scene, view.cam); await wait(); $('load').hidden = true; busy = false; last = 0; if (queued) { const q = queued; queued = null; await open(...q); }
 }
 $('scenes').innerHTML = ids.map(id => { const plan = { court: [[0, 0, 0]], pair: [[-6, 0, 0], [6, 0, 0]], four: [[-8, -9, 0], [8, -9, 0], [-8, 9, 0], [8, 9, 0]], six: [[-11, -9, 0], [0, -9, 0], [11, -9, 0], [-11, 9, 0], [0, 9, 0], [11, 9, 0]] }[id] || [], k = id === 'court' ? 2 : 1; const hut = { shingle: '<path d="M-14 2 0-10 14 2M-10-1V11H10V-1M-2.5 11V3h5v8M8-4v-7h3v9.4"/>', glass: '<path d="M-15-2 15-9M-12-2.6V11H12V-8.2M-6-4V11M0-5.4V11M6-6.8V11"/>', four: '<rect class="f" x="-2.4" y="-3.4" width="4.8" height="6.8"/>', pair: '<rect class="f" x="-3" y="10" width="6" height="4"/>', six: '<rect class="f" x="18" y="-4" width="4" height="8"/>' }[id] || ''; return `<button type="button" data-id="${id}"><svg viewBox="-24 -19 48 38" aria-hidden="true">${plan.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-4" y="-8" width="8" height="16"/><path d="M-4 0H4"/></g>`).join('')}${hut}</svg><span>${SCENES[id].title}</span></button>`; }).join('');
@@ -111,6 +114,7 @@ $('watch').onclick = () => open('court', { point: true });
 // every point in points/list.js by title, with its number of hits. Points measured from film get a group of their own
 {
   const pick = $('pick'); pick.append(...pointOptions());
+  $('onepick').append(option('none', 'No point'), option('shuffle', 'Shuffle'), ...pointOptions()); $('onepick').onchange = (e) => { moving = true; view.club.set(0, e.target.value); shade(); };
   pick.hidden = POINTS.length < 2; pick.onchange = () => open('court', { point: pick.value });
 }
 const setRate = (i) => { const r = (i + RATES.length) % RATES.length; view.rate = RATES[r]; $('rate').dataset.i = r; $('rate').textContent = ['Full speed', 'Half speed', 'Quarter speed'][r]; };
@@ -119,7 +123,7 @@ $('pscrub').oninput = (e) => { view.playAt(e.target.value / 20); if (!playing) $
 $('seatprev').onclick = () => setSeat(seat - 1); $('seatnext').onclick = () => setSeat(seat + 1); $('seat').onclick = () => setSeat(seat); $('flights').onclick = () => flights($('flights').getAttribute('aria-pressed') !== 'true');
 $('pleave').onclick = () => { if (busy) { open('court'); return; } chase = null; cut = -1; setMode('orbit'); history.replaceState(null, '', '#court'); goCam(0); };
 $('light').oninput = (e) => { setLight(+e.target.value / 100, false); idle = false; };
-$('more').onclick = () => openPanel($('panel').hidden); $('courts').onclick = () => openPicker($('picker').hidden);
+for (const b of MORE) $(b).onclick = () => openPanel($('panel').hidden); $('courts').onclick = () => openPicker($('picker').hidden);
 $('play').onclick = () => { if (flyT >= FLY.length) flyT = 0; playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
 $('scrub').max = FLY.length * 10; $('scrub').oninput = (e) => { flyT = e.target.value / 10; };
 $('leave').onclick = () => { const p = view.cam.position.clone(), q = view.target.clone(); light = view.sky.t; setMode('orbit'); orbit.target.copy(q); view.cam.position.copy(p); orbit.update(); setLight(light); history.replaceState(null, '', '#four'); $('viewname').textContent = view.site.cams[camI = 0].name; };
@@ -136,7 +140,7 @@ canvas.addEventListener('pointerdown', (e) => { if (mode !== 'walk') return; dra
 /* ------------------------------------------------------------ main loop */
 const ease = (t) => t * t * (3 - 2 * t); let slow = 0, frames = 0, shadeT = 0;
 function frame(now) {
-  requestAnimationFrame(frame); if (busy || !view?.site || document.hidden) { last = 0; return; } const raw = last ? (now - last) / 1000 : 0.016, dt = Math.min(0.06, raw); last = now; view.tick(dt); if (view.club) { if (moving) view.play(dt); } else if (view.players && view.plays.length && (mode === 'point' ? playing : !calm)) { view.play(dt, mode !== 'point'); if (view.site.matches.length === 1 && view.site.courts.length === 1 && light < 0.93 && (!touch || frames % 2)) shade(); if (mode === 'point') pointBar(); }
+  requestAnimationFrame(frame); if (busy || !view?.site || document.hidden) { last = 0; return; } const raw = last ? (now - last) / 1000 : 0.016, dt = Math.min(0.06, raw); last = now; view.tick(dt); if (view.club && mode !== 'point') { if (moving && view.club.busy) { view.play(dt); if (view.site.courts.length === 1 && light < 0.93 && (!touch || frames % 2)) shade(); } } else if (view.players && playing) { view.play(dt, false); if (light < 0.93 && (!touch || frames % 2)) shade(); pointBar(); }
   for (const s of swings) { s.t = Math.min(1, s.t + dt / 0.9); s.f(ease(s.t)); if (s.t === 1) swings.delete(s); shade(); }
   if (mode === 'fly') { if (playing) { flyT = Math.min(FLY.length, flyT + dt); $('scrub').value = flyT * 10; if (flyT >= FLY.length) { playing = false; $('play').textContent = 'Replay'; } } view.fly(flyT); if (now - shadeT > 180) { shadeT = now; shade(); } }
   else if (mode === 'walk') { const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x; walker.yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.7; walker.move(f, s, dt, keys.ShiftLeft ? 16 : 9); walker.place(view.cam); }
