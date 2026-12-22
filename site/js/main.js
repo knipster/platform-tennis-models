@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id), body = document.body, calm = matc
 const ids = Object.keys(SCENES), canvas = $('c');
 // where to watch a point from, on the court's own ruler: feet across, above the deck and along
 const SEATS = [['Behind the servers', [0, 17, 33.5], [0, 0.5, 0], 56], ['Follow the ball'], ['Behind the receivers', [0, 17, -33.5], [0, 0.5, 0], 56], ['From the side', [29, 27, 0], [-1, 0, 0], 56], ['Back corner', [-1.5, 6.2, -12.5], [-11.5, 2.6, -27.5], 62], ['At the net', [13.6, 6, 1.5], [-4, 3, -7], 66], ['High above', [0, 74, 0.1], [0, 0, 0], 52]], RATES = [1, 0.5, 0.25];
-let seat = 1, chase = null, view, orbit, mode = 'orbit', walker, camI = 0, flyT = 0, playing = false, tween = null, light = 0.8, dims, last = 0, busy = false, queued = null, idle = !calm;
+let seat = 1, cut = -1, chase = null, view, orbit, mode = 'orbit', walker, camI = 0, flyT = 0, playing = false, tween = null, light = 0.8, dims, last = 0, busy = false, queued = null, idle = !calm;
 
 function fail(msg) { $('load').hidden = false; $('loadmsg').textContent = msg; $('bar').hidden = true; }
 let renderer;
@@ -34,10 +34,11 @@ function setMode(m) {
   if (m === 'fly') { playing = true; $('play').textContent = 'Pause'; }
 }
 // --- watching a point
-// a point measured from film can add the place it was filmed from
-const seats = () => { const f = view.plays[0]?.point.filmed; return f ? [...SEATS, [f.name || 'Where it was filmed', f.at, f.to, f.fov || 50]] : SEATS; };
+// a point measured from film can add the place it was filmed from, or with `cuts` each of the cameras it changed between
+const shotNow = () => { const c = view.plays[0]?.point.filmed?.cuts; return c ? Math.max(0, c.findLastIndex(q => q.t <= view.playT + 1e-3)) : -1; };
+const seats = () => { const f = view.plays[0]?.point.filmed, c = f?.cuts?.[shotNow()] || f; return f ? [...SEATS, [f.name || 'Where it was filmed', c.at, c.to, c.fov || 50]] : SEATS; };
 function setSeat(i, jump) {
-  const all = seats(); seat = (i + all.length) % all.length; const [name, p, t, f] = all[seat]; $('seat').textContent = name; idle = false; chase = null; if (!p) { chase = { p: view.cam.position.clone(), t: orbit.target.clone() }; tween = null; if (jump) follow(9); return; }
+  const all = seats(); seat = (i + all.length) % all.length; const [name, p, t, f] = all[seat]; $('seat').textContent = name; idle = false; chase = null; cut = seat === SEATS.length ? shotNow() : -1; if (!p) { chase = { p: view.cam.position.clone(), t: orbit.target.clone() }; tween = null; if (jump) follow(9); return; }
   const H = 3.5, a = view.cam.aspect, k = a < 1 ? (name === 'High above' ? 1.25 : name === 'From the side' ? 1.3 : 1) : 1, P = p.map((v, j) => j === 1 ? v * k + H : v * (name === 'From the side' ? k : a < 1 && Math.abs(v) > 33 ? 0.873 : 1) /* a tall screen sees further down, so come inside the back screen */), T = [t[0], t[1] + H, t[2]]; if (jump || calm) { view.look(P, T, f); orbit.target.set(...T); orbit.update(); tween = null; } else flyTo(P, T, f);
 }
 function follow(dt) { view.chase(chase, dt); orbit.target.copy(chase.t); orbit.update(); }
@@ -74,7 +75,7 @@ async function open(id, { fly = false, point = false, push = true } = {}) { // p
   const cur = $('scenes').querySelector('[data-id=' + id + ']'), box = $('scenes'); box.scrollLeft = cur.offsetLeft - (box.clientWidth - cur.offsetWidth) / 2;
   if (view?.id !== id) {
     $('load').hidden = false; $('loadmsg').textContent = `Building ${SCENES[id].title.toLowerCase()}`; await wait(); dims?.removeFromParent(); swings.clear();
-    if (!view) { view = new View(renderer, { shadow: touch ? 1536 : 2048 }); orbit = new OrbitControls(view.cam, canvas); Object.assign(orbit, { enableDamping: true, dampingFactor: 0.07, minDistance: 4, maxDistance: 300, maxPolarAngle: 1.52, rotateSpeed: touch ? 0.55 : 0.7, zoomSpeed: 0.9 }); orbit.addEventListener('start', () => { idle = false; tween = null; if (chase) { chase = null; $('seat').textContent = 'Your own view'; } }); }
+    if (!view) { view = new View(renderer, { shadow: touch ? 1536 : 2048 }); orbit = new OrbitControls(view.cam, canvas); Object.assign(orbit, { enableDamping: true, dampingFactor: 0.07, minDistance: 4, maxDistance: 300, maxPolarAngle: 1.52, rotateSpeed: touch ? 0.55 : 0.7, zoomSpeed: 0.9 }); orbit.addEventListener('start', () => { idle = false; tween = null; if (chase || cut >= 0) { chase = null; cut = -1; $('seat').textContent = 'Your own view'; } }); }
     view.load(id); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
   }
   setLight(light); if (fly) { flyT = 0; setMode('fly'); } else if (point) { const n = Math.max(0, POINTS.findIndex(q => q.id === point)); view.choose(n); $('pick').value = POINTS[n].id; if (!view.players) { view.setPlayers(true); panel(); } setMode('point'); $('pscrub').max = view.plays[0].length * 20; setRate(0); view.playAt(0); flights($('flights').getAttribute('aria-pressed') === 'true'); setSeat(seat, true); pointBar(); } else { setMode('orbit'); idle = !calm; goCam(0, true); }
@@ -96,7 +97,7 @@ const setRate = (i) => { const r = (i + RATES.length) % RATES.length; view.rate 
 $('rate').onclick = () => setRate(+$('rate').dataset.i + 1); $('pplay').onclick = () => { if (view.playT >= view.plays[0].length) view.playAt(0); playing = !playing; $('pplay').textContent = playing ? 'Pause' : 'Play'; };
 $('pscrub').oninput = (e) => { view.playAt(e.target.value / 20); if (!playing) $('pplay').textContent = 'Play'; pointBar(); shade(); }; $('pback').onclick = () => toShot(-1); $('pnext').onclick = () => toShot(1);
 $('seatprev').onclick = () => setSeat(seat - 1); $('seatnext').onclick = () => setSeat(seat + 1); $('seat').onclick = () => setSeat(seat); $('flights').onclick = () => flights($('flights').getAttribute('aria-pressed') !== 'true');
-$('pleave').onclick = () => { chase = null; setMode('orbit'); history.replaceState(null, '', '#court'); goCam(0); };
+$('pleave').onclick = () => { if (busy) { open('court'); return; } chase = null; cut = -1; setMode('orbit'); history.replaceState(null, '', '#court'); goCam(0); };
 $('light').oninput = (e) => { setLight(+e.target.value / 100, false); idle = false; };
 $('more').onclick = () => { const o = $('panel').hidden; $('panel').hidden = !o; $('more').setAttribute('aria-expanded', o); };
 $('play').onclick = () => { if (flyT >= FLY.length) flyT = 0; playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
@@ -118,7 +119,7 @@ function frame(now) {
   for (const s of swings) { s.t = Math.min(1, s.t + dt / 0.9); s.f(ease(s.t)); if (s.t === 1) swings.delete(s); shade(); }
   if (mode === 'fly') { if (playing) { flyT = Math.min(FLY.length, flyT + dt); $('scrub').value = flyT * 10; if (flyT >= FLY.length) { playing = false; $('play').textContent = 'Replay'; } } view.fly(flyT); if (now - shadeT > 180) { shadeT = now; shade(); } }
   else if (mode === 'walk') { const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x; walker.yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.7; walker.move(f, s, dt, keys.ShiftLeft ? 16 : 9); walker.place(view.cam); }
-  else { if (chase && !tween && mode === 'point') follow(dt); if (tween) { tween.t = Math.min(1, tween.t + dt / 1.5); const k = ease(tween.t); view.cam.position.lerpVectors(tween.p0, tween.p1, k); orbit.target.lerpVectors(tween.q0, tween.q1, k); view.baseFov = tween.f0 + (tween.f1 - tween.f0) * k; view.fov(view.baseFov); if (tween.t === 1) tween = null; } orbit.autoRotate = idle && !tween && mode === 'orbit' && view.site.cams[camI] === view.site.cams[0]; orbit.autoRotateSpeed = 0.28; orbit.update(); const g = view.site.hf(view.cam.position.x, view.cam.position.z) + 1.2; if (view.cam.position.y < g) view.cam.position.y = g; }
+  else { if (cut >= 0 && mode === 'point' && shotNow() !== cut) setSeat(seat, true); if (chase && !tween && mode === 'point') follow(dt); if (tween) { tween.t = Math.min(1, tween.t + dt / 1.5); const k = ease(tween.t); view.cam.position.lerpVectors(tween.p0, tween.p1, k); orbit.target.lerpVectors(tween.q0, tween.q1, k); view.baseFov = tween.f0 + (tween.f1 - tween.f0) * k; view.fov(view.baseFov); if (tween.t === 1) tween = null; } orbit.autoRotate = idle && !tween && mode === 'orbit' && view.site.cams[camI] === view.site.cams[0]; orbit.autoRotateSpeed = 0.28; orbit.update(); const g = view.site.hf(view.cam.position.x, view.cam.position.z) + 1.2; if (view.cam.position.y < g) view.cam.position.y = g; }
   if (dims?.parent) dims.userData.update(view.cam);
   view.render();
   // drop the resolution if this device cannot keep up

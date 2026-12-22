@@ -54,7 +54,7 @@ One point of platform tennis as plain JSON: where four players were, and when an
 - `stroke` is one of `serve`, `overhead`, `forehand`, `forehand-lob`, `forehand-volley`, `backhand`, `backhand-lob`, `backhand-volley`.
 - `note` (optional) is the line shown under the picture.
 
-**filmed** (optional): `{ "name", "at": [x, y, z], "to": [x, y, z], "fov" }`, the place a point was filmed from. The page adds it to the cameras, so the replay can be held up against the film.
+**filmed** (optional): `{ "name", "at": [x, y, z], "to": [x, y, z], "fov" }`, the place a point was filmed from. The page adds it to the cameras, so the replay can be held up against the film. For film that cuts between cameras, add `"cuts": [{ "t", "at", "to", "fov" }]`, one for each stretch with the time it starts, and the view changes camera when the film did.
 
 **gestures** (optional): `tap`, when two partners touch paddles.
 
