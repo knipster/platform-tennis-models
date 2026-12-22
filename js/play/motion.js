@@ -29,6 +29,7 @@ function keyed(K, t, get, n) {
 
 export function bake(point) {
   const ball = new BallPath(point.ball), T = point.length || ball.end + 2, N = Math.ceil(T * FPS) + 1, hits = point.ball.filter(e => e.type === 'hit'), toss = point.ball.find(e => e.type === 'toss');
+  const midway = point.ball[0].type === 'air'; // the film starts in the middle of a rally
   const bx = []; for (let i = 0; i < N; i++) bx.push(ball.at(clamp(i / FPS, ball.start, ball.end)));
   const players = point.players.map((pl) => {
     const s = (pl.height || 5.8) / 5.8, m = pl.hand === 'left' ? -1 : 1, F0 = pl.end === 'near' ? Math.PI : 0, data = new Float32Array(N * POSE);
@@ -54,7 +55,7 @@ export function bake(point) {
     }
     const uw = (a) => { for (let i = 1; i < a.length; i++) a[i] = a[i - 1] + wrap(a[i] - a[i - 1]); return a; }; const H = blur(uw(hip), 2.4), C = blur(uw(chest), 1.4), FC = uw(face);
     // feet: a foot stays where it lands until the body has moved on, then steps to where it will be needed
-    const wide = (i) => { const t = i / FPS, k = near(t), sp = Math.hypot(...vel(i)); return (t < 0.2 || (!next(t) && t > ball.end + 0.6) ? 0.42 : k ? 0.72 : 0.72 - 0.4 * sm((sp - 3) / 8)) * s; };
+    const wide = (i) => { const t = i / FPS, k = near(t), sp = Math.hypot(...vel(i)); return ((t < 0.2 && !midway) || (!next(t) && t > ball.end + 0.6) ? 0.42 : k ? 0.72 : 0.72 - 0.4 * sm((sp - 3) / 8)) * s; };
     const home = (i, e) => { i = clamp(Math.round(i), 0, N - 1); const r = right(H[i]), w = wide(i) * e; return [X[i] + r[0] * w, Z[i] + r[1] * w, H[i] - e * 0.22]; };
     const mk = (e) => { const [x, z, y] = home(0, e); return { e, x, z, y, h: 0, p: 0, up: null }; }, ft = [mk(-1), mk(1)], feet = [];
     for (let i = 0; i < N; i++) {
@@ -65,8 +66,8 @@ export function bake(point) {
     }
     // height of the hips: low and ready, lower for low balls, tall overhead, and a small hop as the other side hits
     let py = []; const hop = []; for (let i = 0; i < N; i++) {
-      const t = i / FPS, sp = Math.hypot(...vel(i)), k = near(t); let y = t < 0.4 ? 2.93 : 2.72 + 0.08 * sm((sp - 4) / 6); if (!next(t) && t > ball.end + 0.4) y = 2.95;
-      if (k) { const u = t - k.t, w = sm((u - k.a + 0.2) / 0.4) * (1 - sm((u - 0.1) / 0.4)), h = k.at[1]; if (k.hit) y += (h > 6 ? 0.2 + (h - 7) * 0.1 : -Math.max(0, 3.2 - h) * 0.42 - k.d.low * 0.18) * w; else y = 2.95; }
+      const t = i / FPS, sp = Math.hypot(...vel(i)), k = near(t); let y = t < 0.4 && !midway ? 2.93 : 2.72 + 0.08 * sm((sp - 4) / 6); if (!next(t) && t > ball.end + 0.4) y = 2.95;
+      if (k) { const u = t - k.t, w = sm((u - k.a + 0.2) / 0.4) * (1 - sm((u - 0.1) / 0.4)), h = k.at[1]; if (k.hit) y += (h > 6 ? 0.2 + (h - 7) * (h > 7.5 ? 0.3 : 0.1) : -Math.max(0, 3.2 - h) * 0.42 - k.d.low * 0.18) * w; else y = 2.95; }
       let j = 0; for (const e of others) { const u = (t - e.t + 0.16) / 0.27; if (u > 0 && u < 1 && !(k && Math.abs(t - k.t) < 0.5) && sp < 9) j = Math.sin(Math.PI * u); } hop.push(j); py.push(y - 0.05 * j);
     } py = blur(py, 5);
     for (let i = 0; i < N; i++) {
@@ -80,7 +81,7 @@ export function bake(point) {
       for (const [j, q] of [[I.footL, feet[i][0]], [I.footR, feet[i][1]]]) put(j, q[0], q[1] + hp, q[2], q[3], q[4] + hp * 1.5);
       // paddle: up in front between shots, then through the swing, and exactly on the ball at contact
       const pump = sp > 5 ? Math.sin(i * 0.17) * 0.22 * sm((sp - 5) / 5) : 0, tall = py[i] / 2.72;
-      const rest = Math.max(1 - sm((t - 0.1) / 0.6), sm((t - ball.end - 0.4) / 0.7)), mix = (a, b, w) => a.map((q, j) => q + (b[j] - q) * w);
+      const rest = Math.max(midway ? 0 : 1 - sm((t - 0.1) / 0.6), sm((t - ball.end - 0.4) / 0.7)), mix = (a, b, w) => a.map((q, j) => q + (b[j] - q) * w);
       let P = W(c, mix([0.3, 3.75 * tall * s, 1.35 + pump * 0.6], [0.8, 2.1 * s, 0.75], rest)), A = L(c, mix([-0.42, 0.85, 0.3], [0.15, -0.35, 0.9], rest)), O = null, wO = 0, N3 = L(c, mix([0, -0.25, 1], [-1, 0, 0.05], rest));
       if (first && t < first.t - 0.9) { P = W(c, [0.45, 3.2 * s, 1.35]); A = L(c, [-0.25, 0.4, 0.88]); N3 = L(c, [0, -0.9, 0.4]); }
       if (sp > 7 || rest > 0) { O = W(c, mix([-0.95, 3.35 * s, 0.55 - pump * 3], [-0.8, 2.45 * s, 0.2 + pump], rest)); wO = Math.max(sm((sp - 7) / 4), rest); }

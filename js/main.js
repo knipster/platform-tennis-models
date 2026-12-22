@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { View, SCENES, FLY } from './view.js';
+import { POINTS } from '../points/list.js';
 import { SCHEMES, TONE } from './kit.js';
 import { Walker } from './walk.js';
 import { createDims } from './dims.js';
@@ -33,8 +34,10 @@ function setMode(m) {
   if (m === 'fly') { playing = true; $('play').textContent = 'Pause'; }
 }
 // --- watching a point
+// a point measured from film can add the place it was filmed from
+const seats = () => { const f = view.plays[0]?.point.filmed; return f ? [...SEATS, [f.name || 'Where it was filmed', f.at, f.to, f.fov || 50]] : SEATS; };
 function setSeat(i, jump) {
-  seat = (i + SEATS.length) % SEATS.length; const [name, p, t, f] = SEATS[seat]; $('seat').textContent = name; idle = false; chase = null; if (!p) { chase = { p: view.cam.position.clone(), t: orbit.target.clone() }; tween = null; if (jump) follow(9); return; }
+  const all = seats(); seat = (i + all.length) % all.length; const [name, p, t, f] = all[seat]; $('seat').textContent = name; idle = false; chase = null; if (!p) { chase = { p: view.cam.position.clone(), t: orbit.target.clone() }; tween = null; if (jump) follow(9); return; }
   const H = 3.5, a = view.cam.aspect, k = a < 1 ? (name === 'High above' ? 1.25 : name === 'From the side' ? 1.3 : 1) : 1, P = p.map((v, j) => j === 1 ? v * k + H : v * (name === 'From the side' ? k : a < 1 && Math.abs(v) > 33 ? 0.873 : 1) /* a tall screen sees further down, so come inside the back screen */), T = [t[0], t[1] + H, t[2]]; if (jump || calm) { view.look(P, T, f); orbit.target.set(...T); orbit.update(); tween = null; } else flyTo(P, T, f);
 }
 function follow(dt) { view.chase(chase, dt); orbit.target.copy(chase.t); orbit.update(); }
@@ -65,8 +68,8 @@ const swings = new Set(); function swing(a, b, on, f) { const s = { t: 0, f: (k)
 
 /* -------------------------------------------------------------- loading */
 const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-async function open(id, { fly = false, point = false, push = true } = {}) {
-  if (busy) { queued = [id, { fly, point, push }]; return; } busy = true; const name = fly ? 'fly-by' : point ? 'point' : id; if (push && location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+async function open(id, { fly = false, point = false, push = true } = {}) { // point is true, or the id of a point in points/list.js
+  if (busy) { queued = [id, { fly, point, push }]; return; } busy = true; const name = fly ? 'fly-by' : point ? (typeof point === 'string' && point !== POINTS[0].id ? 'point-' + point : 'point') : id; if (push && location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   for (const b of $('scenes').children) b.setAttribute('aria-current', b.dataset.id === id ? 'true' : 'false');
   const cur = $('scenes').querySelector('[data-id=' + id + ']'), box = $('scenes'); box.scrollLeft = cur.offsetLeft - (box.clientWidth - cur.offsetWidth) / 2;
   if (view?.id !== id) {
@@ -74,7 +77,7 @@ async function open(id, { fly = false, point = false, push = true } = {}) {
     if (!view) { view = new View(renderer, { shadow: touch ? 1536 : 2048 }); orbit = new OrbitControls(view.cam, canvas); Object.assign(orbit, { enableDamping: true, dampingFactor: 0.07, minDistance: 4, maxDistance: 300, maxPolarAngle: 1.52, rotateSpeed: touch ? 0.55 : 0.7, zoomSpeed: 0.9 }); orbit.addEventListener('start', () => { idle = false; tween = null; if (chase) { chase = null; $('seat').textContent = 'Your own view'; } }); }
     view.load(id); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
   }
-  setLight(light); if (fly) { flyT = 0; setMode('fly'); } else if (point) { if (!view.players) { view.setPlayers(true); panel(); } setMode('point'); $('pscrub').max = view.plays[0].length * 20; setRate(0); view.playAt(0); flights($('flights').getAttribute('aria-pressed') === 'true'); setSeat(seat, true); pointBar(); } else { setMode('orbit'); idle = !calm; goCam(0, true); }
+  setLight(light); if (fly) { flyT = 0; setMode('fly'); } else if (point) { const n = Math.max(0, POINTS.findIndex(q => q.id === point)); view.choose(n); $('pick').textContent = POINTS[n].point.title; $('pick').setAttribute('aria-label', 'Playing: ' + POINTS[n].point.title + '. Switch to another point'); if (!view.players) { view.setPlayers(true); panel(); } setMode('point'); $('pscrub').max = view.plays[0].length * 20; setRate(0); view.playAt(0); flights($('flights').getAttribute('aria-pressed') === 'true'); setSeat(seat, true); pointBar(); } else { setMode('orbit'); idle = !calm; goCam(0, true); }
   renderer.compile(view.scene, view.cam); await wait(); $('load').hidden = true; busy = false; last = 0; if (queued) { const q = queued; queued = null; await open(...q); }
 }
 $('scenes').innerHTML = ids.map(id => { const plan = { court: [[0, 0, 0]], pair: [[-6, 0, 0], [6, 0, 0]], four: [[-8, -9, 0], [8, -9, 0], [-8, 9, 0], [8, 9, 0]], six: [[-11, -9, 0], [0, -9, 0], [11, -9, 0], [-11, 9, 0], [0, 9, 0], [11, 9, 0]] }[id] || [], k = id === 'court' ? 2 : 1; const hut = { shingle: '<path d="M-14 2 0-10 14 2M-10-1V11H10V-1M-2.5 11V3h5v8M8-4v-7h3v9.4"/>', glass: '<path d="M-15-2 15-9M-12-2.6V11H12V-8.2M-6-4V11M0-5.4V11M6-6.8V11"/>', four: '<rect class="f" x="-2.4" y="-3.4" width="4.8" height="6.8"/>', pair: '<rect class="f" x="-3" y="10" width="6" height="4"/>', six: '<rect class="f" x="18" y="-4" width="4" height="8"/>' }[id] || ''; return `<button type="button" data-id="${id}"><svg viewBox="-24 -19 48 38" aria-hidden="true">${plan.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-4" y="-8" width="8" height="16"/><path d="M-4 0H4"/></g>`).join('')}${hut}</svg><span>${SCENES[id].title}</span></button>`; }).join('');
@@ -83,6 +86,7 @@ $('prev').onclick = () => goCam(camI - 1); $('next').onclick = () => goCam(camI 
 $('walk').onclick = () => { if (mode === 'walk') { setMode('orbit'); goCam(camI, true); } else setMode('walk'); };
 $('flyby').onclick = () => open('four', { fly: true });
 $('watch').onclick = () => open('court', { point: true });
+$('pick').hidden = POINTS.length < 2; $('pick').onclick = () => open('court', { point: POINTS[((view.pick || 0) + 1) % POINTS.length].id });
 const setRate = (i) => { const r = (i + RATES.length) % RATES.length; view.rate = RATES[r]; $('rate').dataset.i = r; $('rate').textContent = ['Full speed', 'Half speed', 'Quarter speed'][r]; };
 $('rate').onclick = () => setRate(+$('rate').dataset.i + 1); $('pplay').onclick = () => { if (view.playT >= view.plays[0].length) view.playAt(0); playing = !playing; $('pplay').textContent = playing ? 'Pause' : 'Play'; };
 $('pscrub').oninput = (e) => { view.playAt(e.target.value / 20); if (!playing) $('pplay').textContent = 'Play'; pointBar(); shade(); }; $('pback').onclick = () => toShot(-1); $('pnext').onclick = () => toShot(1);
@@ -117,7 +121,7 @@ function frame(now) {
 }
 addEventListener('resize', () => { if (view) { resize(); fitDims(); } });
 addEventListener('hashchange', () => route(false));
-function route(push = true) { const h = location.hash.slice(1); if (h === 'fly-by') return open('four', { fly: true, push }); if (h === 'point') return open('court', { point: true, push }); return open(SCENES[h] ? h : 'four', { push: false }); }
+function route(push = true) { const h = location.hash.slice(1); if (h === 'fly-by') return open('four', { fly: true, push }); if (h === 'point' || h.startsWith('point-')) return open('court', { point: h.slice(6) || true, push }); return open(SCENES[h] ? h : 'four', { push: false }); }
 
 if (renderer) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = TONE;

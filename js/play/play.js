@@ -26,7 +26,7 @@ export class Play {
   paths() {
     if (this.lines) return this.lines; const G = this.lines = new THREE.Group(), ev = this.b.ball.ev; let from = null; this.shots = [];
     const mat = [0.95, 0.22].map(o => new THREE.MeshBasicMaterial({ color: '#e4ff4d', transparent: true, opacity: o, depthWrite: false, toneMapped: false })); this.pmat = mat;
-    for (const e of ev) { if (e.type !== 'hit' && e.type !== 'dead') continue; if (from) { const P = [], n = Math.ceil((e.t - from.t) * 40), g = new THREE.Group(), p = [0, 0, 0]; for (let i = 0; i <= n; i++) { this.b.ball.at(from.t + (e.t - from.t) * i / n, p); P.push(new THREE.Vector3(...p)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), n * 2, 0.035, 6), mat[1]));
+    for (const e of ev) { if (e.type !== 'hit' && e.type !== 'dead' && e.type !== 'air') continue; if (from) { const P = [], n = Math.ceil((e.t - from.t) * 40), g = new THREE.Group(), p = [0, 0, 0]; for (let i = 0; i <= n; i++) { this.b.ball.at(from.t + (e.t - from.t) * i / n, p); P.push(new THREE.Vector3(...p)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), n * 2, 0.035, 6), mat[1]));
       for (const q of ev) if (q.t > from.t && q.t <= e.t && ['bounce', 'screen', 'dead'].includes(q.type)) { const m = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 28), mat[1]); m.position.set(...q.at); if (q.type !== 'screen') { m.rotation.x = Math.PI / 2; m.position.y = 0.05; } else if (Math.abs(Math.abs(q.at[0]) - 15) < Math.abs(Math.abs(q.at[2]) - 30)) m.rotation.y = Math.PI / 2; g.add(m); }
       this.shots.push({ a: from.t, b: e.t, g }); G.add(g); } from = e; }
     this.group.add(G); this.mark(); return G;

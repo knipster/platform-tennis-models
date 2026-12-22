@@ -4,7 +4,7 @@ import { U, materials } from './kit.js';
 import { Sky, createRidge, createFlurry, TIMES } from './nature.js';
 import { SCENES, FLY } from './scenes.js';
 import { Play } from './play/play.js';
-import POINT from '../points/two-wires.js';
+import { POINTS } from '../points/list.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class View {
@@ -19,9 +19,11 @@ export class View {
   }
   // the matches being played in this place. They are built the first time they are wanted
   setPlayers(on) {
-    this.players = on; const s = this.site; if (on && !this.plays.length) this.plays = s.matches.map(m => { const p = new Play(POINT, { cast: s.matches.length === 1 && s.courts.length === 1, swap: m.swap }); p.start = m.start; s.courts[m.court].group.add(p.group); return p; });
+    this.players = on; const s = this.site; if (on && !this.plays.length) this.plays = s.matches.map(m => { const p = new Play(POINTS[s.courts.length === 1 ? this.pick || 0 : 0].point, { cast: s.matches.length === 1 && s.courts.length === 1, swap: m.swap }); p.start = m.start; s.courts[m.court].group.add(p.group); return p; });
     this.plays.forEach(p => { p.group.visible = on; }); if (s.loose) s.loose.visible = !on; if (on) this.playAt(this.playT);
   }
+  // which point is played on the single court
+  choose(i) { if (i === (this.pick || 0)) return; this.pick = i; if (this.site?.courts.length === 1) { this.plays.forEach(p => p.dispose()); this.plays = []; this.playT = 0; this.setPlayers(this.players); } }
   playAt(t) { this.playT = t; for (const p of this.plays) p.set(p.start ? (t + p.start) % p.length : t); }
   dispose(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
   size(w, h, px = h) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.h = px; this.scale(); }
