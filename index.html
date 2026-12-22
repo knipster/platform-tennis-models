@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Platform tennis in 3D</title>
+<meta name="claude:search" content="Explorable 3D models of platform tennis (paddle) places: a regulation court with measurements, two warming huts, and clubs with two, four and six courts. Orbit, walk round on foot, change the light from day to night, or play a fly-by of a four-court club with a hut and firepit deck. Winter scenes with snow, built in three.js.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f4f1e6;--soft:#b9c7bf;--deck:#10241c;--panel:rgba(13,29,23,.86);--line:rgba(244,241,230,.22);--ball:#dcf23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--deck);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+header{position:fixed;left:0;top:0;max-width:calc(100% - 180px);padding:16px 20px;pointer-events:none;text-shadow:0 1px 14px rgba(6,16,12,.75)}
+h1{margin:0;font:700 clamp(34px,6vw,50px)/1 "Barlow Condensed",sans-serif}
+header p{margin:5px 0 0;font-size:16px;max-width:36ch}
+#flyby{position:fixed;right:16px;top:16px;height:46px;padding:0 18px;border-radius:4px;background:var(--ball);color:#13200f;font:700 20px/1 "Barlow Condensed",sans-serif}
+#dock,#flybar{position:fixed;left:0;right:0;bottom:0;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:2px solid var(--ink)}
+#tools{display:flex;align-items:center;gap:8px;padding:8px 16px 0;max-width:1240px;margin:auto}
+#tools>button,#stepper{height:44px;border:1px solid var(--line);border-radius:4px}
+#tools>button{padding:0 14px}
+#tools>button[aria-pressed=true],#tools>button[aria-expanded=true]{background:var(--ink);color:var(--deck);border-color:var(--ink)}
+#stepper{display:flex;align-items:center;flex:0 1 270px}
+#stepper button{height:100%}#prev,#next{width:44px;flex:none;font-size:22px}
+#viewname{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.light{display:flex;align-items:center;gap:10px;flex:1 1 200px;margin-left:auto;max-width:420px;font-size:15px;color:var(--soft)}
+input[type=range]{appearance:none;-webkit-appearance:none;flex:1;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--track,linear-gradient(90deg,#9ccbee,#f2b27a 48%,#a0628d 68%,#1d2c5e))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--track,linear-gradient(90deg,#9ccbee,#f2b27a 48%,#a0628d 68%,#1d2c5e))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--ball);border:0}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--ball);border:0}
+#scenes{display:flex;gap:4px;padding:8px 16px 10px;overflow-x:auto;scrollbar-width:none;max-width:1240px;margin:auto}
+#scenes::-webkit-scrollbar{display:none}
+#scenes button{flex:1 0 auto;min-width:104px;padding:6px 10px 7px;border-radius:4px;font-size:15px;line-height:1.2;color:var(--soft);white-space:nowrap}
+#scenes svg{display:block;width:48px;height:38px;margin:0 auto 4px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round}
+#scenes .f{fill:currentColor}
+#scenes [aria-current=true]{color:var(--ink);background:rgba(244,241,230,.13)}#scenes [aria-current=true] svg{color:var(--ball)}
+#panel{position:fixed;right:16px;bottom:172px;width:min(330px,calc(100vw - 32px));max-height:calc(100vh - 260px);overflow:auto;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:6px;padding:12px 16px}
+fieldset{border:0;margin:0 0 6px;padding:0}legend{padding:0;margin-bottom:6px;color:var(--soft);font-size:15px}
+.sw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.sw button{border:1px solid var(--line);border-radius:4px;padding:6px;font-size:14px;text-align:left;min-height:44px}.sw i{display:block;height:20px;margin-bottom:4px;border-radius:2px}.sw [aria-pressed=true]{border-color:var(--ball);box-shadow:inset 0 0 0 1px var(--ball)}
+.tg{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}.tg input{appearance:none;-webkit-appearance:none;flex:none;width:42px;height:24px;border-radius:12px;border:1px solid var(--soft);margin:0;position:relative;cursor:pointer}.tg input::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--soft);transition:transform .16s}.tg input:checked{background:var(--ball);border-color:var(--ball)}.tg input:checked::after{transform:translateX(18px);background:#13200f}
+#clean{width:100%;height:44px;margin-top:8px;border:1px solid var(--line);border-radius:4px}
+#flybar{display:none;align-items:center;gap:12px;padding:10px 16px 14px;--track:rgba(244,241,230,.35)}#flybar button{height:44px;padding:0 16px;border:1px solid var(--line);border-radius:4px;flex:none}#play{min-width:88px}
+#stick{display:none;position:fixed;left:22px;bottom:186px;width:124px;height:124px;border-radius:50%;background:rgba(13,29,23,.5);border:2px solid rgba(244,241,230,.55);touch-action:none}#nub{position:absolute;inset:36px;border-radius:50%;background:var(--ink);opacity:.92}
+#hint{position:fixed;left:50%;top:104px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--panel);padding:9px 16px;border-radius:4px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}#hint.on{opacity:1}
+[data-mode=walk] #c{cursor:crosshair}
+[data-mode=fly] #dock,[data-mode=fly] #panel,[data-mode=fly] #flyby{display:none}[data-mode=fly] #flybar{display:flex}
+.bare header,.bare #dock,.bare #flybar,.bare #panel,.bare #flyby{display:none!important}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:#10241c;text-align:center;padding:24px;z-index:9}
+#load p{margin:0;font:600 26px/1.2 "Barlow Condensed",sans-serif}#bar{width:200px;height:4px;background:var(--line);overflow:hidden}#bar::after{content:"";display:block;width:40%;height:100%;background:var(--ball);animation:s 1.1s ease-in-out infinite alternate}@keyframes s{to{transform:translateX(150%)}}
+@media (pointer:coarse){[data-mode=walk] #stick{display:block}}
+@media(max-width:700px){header{padding:12px 0 0 16px;max-width:calc(100% - 176px)}header p{font-size:15px}#flyby{top:14px;height:44px;padding:0 14px}#tools{flex-wrap:wrap;gap:8px 6px;padding:6px 12px 0}.light{order:-1;flex:1 0 100%;max-width:none;height:40px}#stepper{flex:1 1 120px}#tools>button{padding:0 11px}#prev,#next{width:38px}#scenes{padding:6px 10px 8px}#scenes button{min-width:92px;font-size:14px}#scenes svg{width:40px;height:30px;margin-bottom:2px}#panel{bottom:206px;max-height:calc(100vh - 290px)}#stick{bottom:216px}}
+@media(max-height:480px){#scenes svg{display:none}#scenes button{min-height:36px}#panel{bottom:112px;max-height:calc(100vh - 124px)}#stick{bottom:112px;width:104px;height:104px}#nub{inset:30px}header p{display:none}h1{font-size:28px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/controls/OrbitControls.js":"./lib/OrbitControls.js"}}</script>
+</head>
+<body data-mode="orbit">
+<canvas id="c" aria-label="3D view of the platform tennis scene. Drag to turn, pinch or scroll to zoom."></canvas>
+<header><h1 id="title">Platform tennis in 3D</h1><p id="blurb">Courts, huts and clubs you can walk round</p></header>
+<button id="flyby" type="button">Play the fly-by</button>
+<div id="hint" role="status"></div>
+<div id="stick" aria-hidden="true"><div id="nub"></div></div>
+<section id="panel" aria-label="Options" hidden><div id="panelin"></div><button id="clean" type="button">Hide the controls</button></section>
+<nav id="dock" aria-label="Scenes and controls">
+  <div id="tools">
+    <div id="stepper"><button id="prev" type="button" aria-label="Previous view">‹</button><button id="viewname" type="button" aria-label="Return to this view">View</button><button id="next" type="button" aria-label="Next view">›</button></div>
+    <button id="walk" type="button" aria-pressed="false">Walk</button>
+    <button id="more" type="button" aria-expanded="false" aria-controls="panel">Options</button>
+    <label class="light"><span>Day</span><input id="light" type="range" min="0" max="100" value="80" aria-label="Time of day"><span>Night</span></label>
+  </div>
+  <div id="scenes"></div>
+</nav>
+<div id="flybar"><button id="play" type="button">Pause</button><input id="scrub" type="range" min="0" max="500" value="0" aria-label="Position in the fly-by"><button id="leave" type="button">Explore from here</button></div>
+<div id="load"><p id="loadmsg">Loading the 3D library</p><div id="bar"></div></div>
+<script>
+// say what went wrong rather than leaving the loading screen up
+addEventListener('error', (e) => { const l = document.getElementById('load'); if (l.hidden) return; document.getElementById('loadmsg').textContent = 'The 3D view did not start: ' + (e.message || 'could not load ' + (e.target.src || 'a file').split('/').pop()); document.getElementById('bar').hidden = true; }, true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
