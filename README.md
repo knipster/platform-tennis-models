@@ -44,6 +44,8 @@ The players are generic figures, not real people, and the point was composed for
 
 A point is a small JSON file of player positions, hits, bounces and screens. [docs/POINT_FORMAT.md](docs/POINT_FORMAT.md) describes it, so other points can be dropped in.
 
+PaddleClip and CharitiesClip were measured from video. The ball and the players' places come from the film where they could be seen and are estimated where they could not, and the swings are drawn. The figures are the same generic ones.
+
 ## Files
 
 - `site/js/play/` plays a point: `path.js` the ball, `strokes.js` the swings, `motion.js` the movement, `figure.js` the players. `site/points/` holds the points

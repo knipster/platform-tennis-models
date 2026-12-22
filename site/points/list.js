@@ -4,6 +4,9 @@ import overTheTop from './over-the-top.js';
 import thereAndBack from './there-and-back.js';
 import fourAtTheNet from './four-at-the-net.js';
 import everyCorner from './every-corner.js';
+import paddleClip from './paddle-clip.js';
+import charitiesClip from './charities-clip.js';
 export const POINTS = [
   { id: 'two-wires', point: twoWires }, { id: 'over-the-top', point: overTheTop }, { id: 'there-and-back', point: thereAndBack },
-  { id: 'four-at-the-net', point: fourAtTheNet }, { id: 'every-corner', point: everyCorner }];
+  { id: 'four-at-the-net', point: fourAtTheNet }, { id: 'every-corner', point: everyCorner },
+  { id: 'paddle-clip', point: paddleClip }, { id: 'charities-clip', point: charitiesClip }];
