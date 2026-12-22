@@ -74,7 +74,7 @@ function glass() {
 /* 4. two courts and a cottage */
 function pair() {
   const s = new Site(), b = s.b; s.court(-21, 0, { scheme: 'green', doors: ['+x'], struts: ['-x'], number: 1 }); s.court(21, 0, { scheme: 'green', doors: ['-x'], struts: ['+x'], number: 2 });
-  s.match(1); s.deck([[-5.6, -30, 5.6, 34], [-19, 34, 19, 50]], H, { dir: 1 }); s.rail([[-5.4, -29.8], [5.4, -29.8]], H, {}); s.rail([[-19, 34.3], [-19, 49.8], [-15.5, 49.8]], H); s.rail([[19, 34.3], [19, 49.8], [-9.5, 49.8]], H); s.rail([[-19, 34.3], [-5.6, 34.3]], H); s.rail([[5.6, 34.3], [19, 34.3]], H);
+  s.deck([[-5.6, -30, 5.6, 34], [-19, 34, 19, 50]], H, { dir: 1 }); s.rail([[-5.4, -29.8], [5.4, -29.8]], H, {}); s.rail([[-19, 34.3], [-19, 49.8], [-15.5, 49.8]], H); s.rail([[19, 34.3], [19, 49.8], [-9.5, 49.8]], H); s.rail([[-19, 34.3], [-5.6, 34.3]], H); s.rail([[5.6, 34.3], [19, 34.3]], H);
   s.steps(-12.5, 50, 0, 5.6, H, 6);
   const h = createCottage({ w: 24, d: 16, wallH: 8.4, porch: false, chimney: 'left', color: '#8d6b4f', door: '#a13a2a', base: 3.4, pitch: 0.8, front: [{ t: 'win', u: 4.6, w: 4.2, h: 4.2, y: 2.8 }, { t: 'door', u: 12, w: 3.4, h: 6.8 }, { t: 'win', u: 19.4, w: 4.2, h: 4.2, y: 2.8 }], back: [{ t: 'win', u: 12, w: 13, h: 4.4, y: 2.6, cols: 8, rows: 3 }], right: [{ t: 'win', u: 8, w: 6, h: 4.2, y: 2.8, cols: 4 }], sign: 'PADDLE' });
   s.hut(h, 3, H, 58.4, Math.PI); P.bench(b, -3.9, H, -12, Math.PI / 2, 6); P.bench(b, 3.9, H, 14, -Math.PI / 2, 6); P.bench(b, -4, H, 26, Math.PI / 2, 5); P.highTable(b, -13, H, 40);
@@ -90,7 +90,6 @@ function four() {
   const s = new Site(); s.fly = true;
   const b = s.b, { X, Z } = FOUR, e = X - 15.4; // inner screens stand on the deck edge
   let i = 0; for (const z of [-Z, Z]) for (const x of [-X, X]) { const inner = x < 0 ? '+x' : '-x', outer = x < 0 ? '-x' : '+x'; s.court(x, z, { scheme: 'blue', doors: [inner], struts: [outer], number: ++i, hatch: z < 0 ? -1 : 1 }); }
-  s.match(3); s.match(2, { start: 9.6, swap: true }); s.match(0, { start: 5, swap: true });
   s.deck([[-e, -56, e, 56]], H, { dir: 1, color: '#8c7860' });
   const h = createCottage({ w: 36, d: 24, wallH: 9.6, pitch: 0.66, porch: false, chimney: 'ridge', chimneyX: -9, cupola: true, cupolaX: 4, base: 0, eave: 3.2, rake: 2.6, color: '#9a7350', roof: '#565b5e', door: '#24523f', sign: 'PADDLE HUT', signAt: ['left', 'right'],
     front: [{ t: 'win', u: 6, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }, { t: 'win', u: 18, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }, { t: 'win', u: 30, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }], back: [{ t: 'win', u: 6, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }, { t: 'win', u: 18, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }, { t: 'win', u: 30, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }],
@@ -112,7 +111,6 @@ function four() {
 /* 6. six courts joined by walkways */
 function six() {
   const s = new Site(), b = s.b, X = 36, Z = 34; let i = 0; for (const z of [-Z, Z]) for (const x of [-X, 0, X]) { s.court(x, z, { scheme: 'slate', doors: x === 0 ? ['+x', '-x'] : x < 0 ? ['+x'] : ['-x'], struts: x === 0 ? [] : x < 0 ? ['-x'] : ['+x'], number: ++i, hatch: z < 0 ? -1 : 1 }); }
-  s.match(4); s.match(5, { start: 8, swap: true }); s.match(0, { start: 13 });
   const g = 15.4, dk = [[-X + g, -64.4, -g, 64.4], [g, -64.4, X - g, 64.4], [-X - g, -3.6, X + g, 3.6], [X + g, -14, X + g + 24, 14]]; s.deck([dk[0], dk[1], [-X - g, -3.6, -X + g, 3.6], [-g, -3.6, g, 3.6], [X - g, -3.6, X + g, 3.6], dk[3]], H, { dir: 1, color: '#7f7466' });
   for (const x of [-18, 18]) { s.rail([[x - 2.5, 64.2], [x + 2.5, 64.2]], H); s.rail([[x - 2.5, -64.2], [x + 2.5, -64.2]], H); for (const z of [-20, 20, 48, -48]) P.bollard(b, x + (z > 0 ? 2.3 : -2.3), H, z, s.warmPts); } s.rail([[-X - g + 0.2, -3.5], [-X - g + 0.2, 3.5]], H);
   const x0 = X + g, x1 = x0 + 24; s.rail([[x0 + 0.2, 3.8], [x0 + 0.2, 13.8], [x0 + 6, 13.8]], H); s.rail([[x0 + 12, 13.8], [x1 - 0.2, 13.8]], H); s.rail([[x0 + 0.2, -3.8], [x0 + 0.2, -13.8], [x1 - 0.2, -13.8]], H); s.steps(x0 + 9, 14, 0, 6, H, 6);

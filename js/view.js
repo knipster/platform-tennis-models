@@ -5,21 +5,23 @@ import { Sky, createRidge, createFlurry, TIMES } from './nature.js';
 import { SCENES, FLY } from './scenes.js';
 import { Play } from './play/play.js'; import { FPS, POSE, I } from './play/motion.js';
 import { POINTS } from '../points/list.js';
+import { Club } from './club.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class View {
   constructor(renderer, { shadow = 2048 } = {}) {
-    this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1.6, 0.25, 1500); this.shadow = shadow; this.target = new THREE.Vector3(); this.time = 0; this.px = 900; this.plays = []; this.players = true; this.playT = 0; this.rate = 1;
+    this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1.6, 0.25, 1500); this.shadow = shadow; this.target = new THREE.Vector3(); this.time = 0; this.px = 900; this.plays = []; this.players = true; this.playT = 0; this.rate = 1; this.club = null; this.picks = {}; // what each club's courts were last set to
     this.sky = new Sky(this.scene, renderer, { shadow }); this.ridge = createRidge(this.scene); this.scene.add(this.ridge); this.flurry = createFlurry(); this.flurry.visible = false; this.scene.add(this.flurry);
     this.sky.onset = (win, lamp) => { const m = materials(); m.interior.color.setScalar(0.25 + 1.0 * win); m.glow.color.setScalar(0.35 + 1.75 * win); m.lamp.color.set('#fff0d2').multiplyScalar(0.55 + 5 * lamp); m.glass.opacity = 0.34 - 0.24 * win; this.site?.halos.forEach(h => h.material.uniforms.k.value = (h.userData.lamp ? lamp : win) * h.userData.strength); this.ridge.material.uniforms.hem.value.copy(this.sky.hemi.color).multiplyScalar(0.75); this.site?.smokes.forEach(s => s.userData.c.copy(this.scene.fog.color).lerp(new THREE.Color('#ffffff'), 0.25)); this.flurry.material.uniforms.c.value.copy(this.scene.fog.color).lerp(new THREE.Color('#ffffff'), 0.5); };
   }
   load(id) {
-    if (this.site) { this.plays.forEach(p => p.dispose()); this.plays = []; this.scene.remove(this.site.root); this.dispose(this.site.root); }
-    this.id = id; const s = this.site = SCENES[id].make(); this.scene.add(s.root); const c = this.sky.sun.shadow.camera; c.left = c.bottom = -s.reach; c.right = c.top = s.reach; c.updateProjectionMatrix(); this.sky.sun.target.position.copy(s.target).setY(4); if (this.sky.t >= 0) { this.sky.envT = -9; this.sky.set(this.sky.t); } this.target.copy(s.target); this.scale(); this.playT = 0; this.setPlayers(this.players); return s;
+    if (this.site) { if (this.club) { this.picks[this.id] = this.club.choices; this.club.dispose(); this.club = null; } this.plays.forEach(p => p.dispose()); this.plays = []; this.scene.remove(this.site.root); this.dispose(this.site.root); }
+    this.id = id; const s = this.site = SCENES[id].make(); this.scene.add(s.root); const c = this.sky.sun.shadow.camera; c.left = c.bottom = -s.reach; c.right = c.top = s.reach; c.updateProjectionMatrix(); this.sky.sun.target.position.copy(s.target).setY(4); if (this.sky.t >= 0) { this.sky.envT = -9; this.sky.set(this.sky.t); } this.target.copy(s.target); this.scale(); this.playT = 0; this.setPlayers(this.players);
+    if (s.courts.length > 1) { this.club = new Club(s, POINTS, { choices: this.picks[id], random: this.random }); s.root.add(this.club.group); } return s;
   }
-  // the matches being played in this place. They are built the first time they are wanted
+  // the point on the single court, built the first time it is wanted. Clubs have a point on every court, in club.js
   setPlayers(on) {
-    this.players = on; const s = this.site; if (on && !this.plays.length) this.plays = s.matches.map(m => { const p = new Play(POINTS[s.courts.length === 1 ? this.pick || 0 : 0].point, { cast: s.matches.length === 1 && s.courts.length === 1, swap: m.swap }); p.start = m.start; s.courts[m.court].group.add(p.group); return p; });
+    this.players = on; const s = this.site; if (on && !this.plays.length) this.plays = s.matches.map(m => { const p = new Play(POINTS[this.pick || 0].point, { swap: m.swap }); p.start = m.start; s.courts[m.court].group.add(p.group); return p; });
     this.plays.forEach(p => { p.group.visible = on; }); if (s.loose) s.loose.visible = !on; if (on) this.playAt(this.playT);
   }
   // which point is played on the single court
@@ -44,7 +46,7 @@ export class View {
     this.look(c.p.toArray(), c.t.toArray(), 50);
   }
   // move the players on; with loop they start the point again when it ends
-  play(dt, loop = true) { const n = this.plays[0]?.length; if (!n || !this.players) return; let t = this.playT + dt * this.rate; if (t >= n) t = loop ? t % n : n; this.playAt(t); }
+  play(dt, loop = true) { if (this.club) return this.club.tick(dt); const n = this.plays[0]?.length; if (!n || !this.players) return; let t = this.playT + dt * this.rate; if (t >= n) t = loop ? t % n : n; this.playAt(t); }
   fly(t) {
     if (!this.path) { const K = FLY.keys, n = K.length, tan = (g) => K.map((k, i) => { const a = K[Math.max(0, i - 1)], b = K[Math.min(n - 1, i + 1)]; return g(k).map((_, j) => (g(b)[j] - g(a)[j]) / (b[0] - a[0]) * (i === 0 || i === n - 1 ? 0.55 : 1)); }); this.path = { p: tan(k => k[1]), t: tan(k => k[2]), f: tan(k => [k[3]]) };
       // headings, unwound so the camera always turns the short way and pans level instead of dipping
@@ -55,6 +57,6 @@ export class View {
     this.look(P, T, H([a[3]], [b[3]], this.path.f[i], this.path.f[i + 1])[0]);
     const L = FLY.light; let j = 0; while (j < L.length - 2 && t > L[j + 1][0]) j++; const q = Math.min(1, Math.max(0, (t - L[j][0]) / (L[j + 1][0] - L[j][0]))); this.sky.set(L[j][1] + (L[j + 1][1] - L[j][1]) * q);
   }
-  render() { for (const p of this.plays) if (p.group.visible) p.see(this.cam); this.sky.dome.position.copy(this.cam.position); this.r.render(this.scene, this.cam); }
+  render() { this.club?.see(this.cam, this.h); for (const p of this.plays) if (p.group.visible) p.see(this.cam); this.sky.dome.position.copy(this.cam.position); this.r.render(this.scene, this.cam); }
 }
 export { SCENES, FLY, TIMES };

@@ -1,4 +1,4 @@
-// The points that can be watched. Add a file next to this one and list it here. The first is the one played in the clubs.
+// The points that can be watched. Add a file next to this one and list it here. The clubs shuffle through all of them.
 import twoWires from './two-wires.js';
 import overTheTop from './over-the-top.js';
 import thereAndBack from './there-and-back.js';

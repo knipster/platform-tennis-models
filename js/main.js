@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id), body = document.body, calm = matc
 const ids = Object.keys(SCENES), canvas = $('c');
 // where to watch a point from, on the court's own ruler: feet across, above the deck and along
 const SEATS = [['Behind the servers', [0, 17, 33.5], [0, 0.5, 0], 56], ['Follow the ball'], ['Behind the receivers', [0, 17, -33.5], [0, 0.5, 0], 56], ['From the side', [29, 27, 0], [-1, 0, 0], 56], ['Back corner', [-1.5, 6.2, -12.5], [-11.5, 2.6, -27.5], 62], ['At the net', [13.6, 6, 1.5], [-4, 3, -7], 66], ['High above', [0, 74, 0.1], [0, 0, 0], 52]], RATES = [1, 0.5, 0.25];
-let seat = 1, cut = -1, chase = null, view, orbit, mode = 'orbit', walker, camI = 0, flyT = 0, playing = false, tween = null, light = 0.8, dims, last = 0, busy = false, queued = null, idle = !calm;
+let seat = 1, cut = -1, chase = null, view, orbit, mode = 'orbit', walker, camI = 0, flyT = 0, playing = false, tween = null, light = 0.8, dims, last = 0, busy = false, queued = null, idle = !calm, moving = !calm; // moving: whether the clubs' courts are playing
 
 function fail(msg) { $('load').hidden = false; $('loadmsg').textContent = msg; $('bar').hidden = true; }
 let renderer;
@@ -18,7 +18,7 @@ try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 
 /* --------------------------------------------------------------- set up */
 let ratio = Math.min(devicePixelRatio || 1, 2);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); view.size(w, h, h * ratio); view.cam.setViewOffset(w, h, 0, Math.round((mode === 'fly' ? $('flybar') : mode === 'point' ? $('pointbar') : $('dock')).offsetHeight * 0.36), w, h); /* centre the scene in the part of the screen the controls leave free */ view.fov(view.baseFov || 50); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); view.size(w, h, h * ratio); view.cam.setViewOffset(w, h, 0, Math.round((mode === 'fly' ? $('flybar') : mode === 'point' ? $('pointbar') : $('dock')).offsetHeight * 0.36 + (w <= 700 ? $('picker').offsetHeight * 0.5 : 0)), w, h); /* centre the scene in the part of the screen the controls leave free */ view.fov(view.baseFov || 50); }
 const shade = () => { renderer.shadowMap.needsUpdate = true; };
 function setLight(t, move = true) { light = t; view.sky.set(t); if (move) $('light').value = Math.round(t * 100); $('light').setAttribute('aria-valuetext', t < 0.25 ? 'Day' : t < 0.6 ? 'Sunset' : t < 0.92 ? 'Dusk' : 'Night'); shade(); }
 
@@ -29,8 +29,9 @@ function goCam(i, jump) {
 }
 function setMode(m) {
   mode = m; body.dataset.mode = m; $('walk').setAttribute('aria-pressed', m === 'walk'); orbit.enabled = m === 'orbit'; tween = null; idle = false; resize();
-  if (m === 'walk') { walker = new Walker(view.site); view.baseFov = 68; view.fov(68); $('hint').textContent = touch ? 'Left thumb walks. Drag anywhere else to look round.' : 'W A S D or arrow keys to walk. Drag to look round.'; hint(); }
+  if (m === 'walk') { if (touch) { openPicker(false); openPanel(false); } walker = new Walker(view.site); view.baseFov = 68; view.fov(68); $('hint').textContent = touch ? 'Left thumb walks. Drag anywhere else to look round.' : 'W A S D or arrow keys to walk. Drag to look round.'; hint(); }
   if (m === 'point') { orbit.enabled = true; playing = true; view.setPlayers(true); $('pplay').textContent = 'Pause'; } else { view.rate = 1; view.plays.forEach(p => { if (p.lines) p.lines.visible = false; }); }
+  view.club?.labels(!$('picker').hidden && m !== 'fly');
   if (m === 'fly') { playing = true; $('play').textContent = 'Pause'; }
 }
 // --- watching a point
@@ -46,6 +47,26 @@ function pointBar() { const p = view.plays[0]; $('pscrub').value = view.playT * 
 function toShot(d) { const p = view.plays[0], T = p.b.hits.map(h => h.t - 0.45), t = view.playT; const n = d > 0 ? T.find(x => x > t + 0.05) : [...T].reverse().find(x => x < t - 0.35); view.playAt(n ?? (d > 0 ? p.length : 0)); if (d < 0 || n) { if ($('pplay').textContent === 'Replay') $('pplay').textContent = 'Play'; } pointBar(); shade(); }
 function flights(on) { $('flights').setAttribute('aria-pressed', on); const p = view.plays[0]; if (on) p.paths(); if (p.lines) p.lines.visible = on; p.set(view.playT); }
 let hintT; function hint() { $('hint').classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.remove('on'), 4200); }
+
+// every point as an option, by title with its number of hits. Points measured from film get a group of their own
+const nameOf = (q) => `${q.point.title} (${q.point.ball.filter(e => e.type === 'hit').length})`, option = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; return o; };
+function pointOptions() {
+  const film = (q) => !!q.point.filmed, opts = (list) => list.map(q => option(q.id, nameOf(q))); if (!POINTS.some(film)) return opts(POINTS);
+  return [['Made-up points', POINTS.filter(q => !film(q))], ['From video', POINTS.filter(film)]].filter(g => g[1].length).map(([label, list]) => { const g = document.createElement('optgroup'); g.label = label; g.append(...opts(list)); return g; });
+}
+// --- what each court of a club plays
+let rows = [];
+function picker() {
+  const club = view.club, box = $('picker'); $('courts').hidden = !club; rows = []; box.replaceChildren(); if (!club) { openPicker(false); return; }
+  const row = (label, name, first) => { const l = document.createElement('label'), b = document.createElement('b'), s = document.createElement('span'), pick = document.createElement('select'), now = document.createElement('small'); l.className = 'ct'; b.textContent = label; pick.setAttribute('aria-label', name); pick.append(...first, option('shuffle', 'Shuffle'), option('none', 'No point'), ...pointOptions()); s.append(pick, now); l.append(b, s); box.append(l); return { l, pick, now }; };
+  const mixed = option('', 'Mixed'); mixed.disabled = mixed.hidden = true; const all = row('All courts', 'All courts', [mixed]); all.l.classList.add('all'); all.now.hidden = true;
+  const every = () => { const c = club.choices; all.pick.value = c.every(v => v === c[0]) ? c[0] : ''; };
+  all.pick.onchange = () => { moving = true; const v = all.pick.value; club.courts.forEach((c, i) => { if (club.choices[i] !== v) club.set(i, v); rows[i].pick.value = v; }); };
+  club.courts.forEach((c, i) => { const r = row(String(i + 1), 'Court ' + (i + 1), []); r.pick.value = c.choice; r.pick.onchange = () => { moving = true; club.set(i, r.pick.value); every(); club.labels(!box.hidden, i); }; r.pick.onfocus = () => club.labels(!box.hidden, i); r.pick.onblur = () => club.labels(!box.hidden); rows.push(r); });
+  const say = (c) => { const n = rows[c.i].now; n.hidden = c.choice !== 'shuffle'; n.textContent = c.at >= 0 ? 'Now: ' + nameOf(club.points[c.walk ? c.walk.to : c.at]) : ''; }; club.onchange = say; club.courts.forEach(say); every(); club.labels(!box.hidden);
+}
+function openPicker(on) { $('picker').hidden = !on; $('courts').setAttribute('aria-expanded', on); if (on) openPanel(false); view.club?.labels(on); resize(); }
+function openPanel(on) { $('panel').hidden = !on; $('more').setAttribute('aria-expanded', on); if (on) openPicker(false); }
 
 function panel() {
   const s = view.site, c = s.single, out = [];
@@ -76,10 +97,10 @@ async function open(id, { fly = false, point = false, push = true } = {}) { // p
   if (view?.id !== id) {
     $('load').hidden = false; $('loadmsg').textContent = `Building ${SCENES[id].title.toLowerCase()}`; await wait(); dims?.removeFromParent(); swings.clear();
     if (!view) { view = new View(renderer, { shadow: touch ? 1536 : 2048 }); orbit = new OrbitControls(view.cam, canvas); Object.assign(orbit, { enableDamping: true, dampingFactor: 0.07, minDistance: 4, maxDistance: 300, maxPolarAngle: 1.52, rotateSpeed: touch ? 0.55 : 0.7, zoomSpeed: 0.9 }); orbit.addEventListener('start', () => { idle = false; tween = null; if (chase || cut >= 0) { chase = null; cut = -1; $('seat').textContent = 'Your own view'; } }); }
-    view.load(id); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
+    view.load(id); picker(); while (view.club && !view.club.ready()) await new Promise(r => setTimeout(r)); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
   }
   setLight(light); if (fly) { flyT = 0; setMode('fly'); } else if (point) { const n = Math.max(0, POINTS.findIndex(q => q.id === point)); view.choose(n); $('pick').value = POINTS[n].id; if (!view.players) { view.setPlayers(true); panel(); } setMode('point'); $('pscrub').max = view.plays[0].length * 20; setRate(0); view.playAt(0); flights($('flights').getAttribute('aria-pressed') === 'true'); setSeat(seat, true); pointBar(); } else { setMode('orbit'); idle = !calm; goCam(0, true); }
-  renderer.compile(view.scene, view.cam); await wait(); $('load').hidden = true; busy = false; last = 0; if (queued) { const q = queued; queued = null; await open(...q); }
+  view.club?.see(view.cam, view.h); renderer.compile(view.scene, view.cam); await wait(); $('load').hidden = true; busy = false; last = 0; if (queued) { const q = queued; queued = null; await open(...q); }
 }
 $('scenes').innerHTML = ids.map(id => { const plan = { court: [[0, 0, 0]], pair: [[-6, 0, 0], [6, 0, 0]], four: [[-8, -9, 0], [8, -9, 0], [-8, 9, 0], [8, 9, 0]], six: [[-11, -9, 0], [0, -9, 0], [11, -9, 0], [-11, 9, 0], [0, 9, 0], [11, 9, 0]] }[id] || [], k = id === 'court' ? 2 : 1; const hut = { shingle: '<path d="M-14 2 0-10 14 2M-10-1V11H10V-1M-2.5 11V3h5v8M8-4v-7h3v9.4"/>', glass: '<path d="M-15-2 15-9M-12-2.6V11H12V-8.2M-6-4V11M0-5.4V11M6-6.8V11"/>', four: '<rect class="f" x="-2.4" y="-3.4" width="4.8" height="6.8"/>', pair: '<rect class="f" x="-3" y="10" width="6" height="4"/>', six: '<rect class="f" x="18" y="-4" width="4" height="8"/>' }[id] || ''; return `<button type="button" data-id="${id}"><svg viewBox="-24 -19 48 38" aria-hidden="true">${plan.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-4" y="-8" width="8" height="16"/><path d="M-4 0H4"/></g>`).join('')}${hut}</svg><span>${SCENES[id].title}</span></button>`; }).join('');
 $('scenes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) open(b.dataset.id); });
@@ -89,8 +110,7 @@ $('flyby').onclick = () => open('four', { fly: true });
 $('watch').onclick = () => open('court', { point: true });
 // every point in points/list.js by title, with its number of hits. Points measured from film get a group of their own
 {
-  const pick = $('pick'), film = (q) => !!q.point.filmed, opts = (list) => list.map(q => { const o = document.createElement('option'); o.value = q.id; o.textContent = `${q.point.title} (${q.point.ball.filter(e => e.type === 'hit').length})`; return o; });
-  if (POINTS.some(film)) for (const [label, list] of [['Made-up points', POINTS.filter(q => !film(q))], ['From video', POINTS.filter(film)]]) { if (!list.length) continue; const g = document.createElement('optgroup'); g.label = label; g.append(...opts(list)); pick.append(g); } else pick.append(...opts(POINTS));
+  const pick = $('pick'); pick.append(...pointOptions());
   pick.hidden = POINTS.length < 2; pick.onchange = () => open('court', { point: pick.value });
 }
 const setRate = (i) => { const r = (i + RATES.length) % RATES.length; view.rate = RATES[r]; $('rate').dataset.i = r; $('rate').textContent = ['Full speed', 'Half speed', 'Quarter speed'][r]; };
@@ -99,15 +119,16 @@ $('pscrub').oninput = (e) => { view.playAt(e.target.value / 20); if (!playing) $
 $('seatprev').onclick = () => setSeat(seat - 1); $('seatnext').onclick = () => setSeat(seat + 1); $('seat').onclick = () => setSeat(seat); $('flights').onclick = () => flights($('flights').getAttribute('aria-pressed') !== 'true');
 $('pleave').onclick = () => { if (busy) { open('court'); return; } chase = null; cut = -1; setMode('orbit'); history.replaceState(null, '', '#court'); goCam(0); };
 $('light').oninput = (e) => { setLight(+e.target.value / 100, false); idle = false; };
-$('more').onclick = () => { const o = $('panel').hidden; $('panel').hidden = !o; $('more').setAttribute('aria-expanded', o); };
+$('more').onclick = () => openPanel($('panel').hidden); $('courts').onclick = () => openPicker($('picker').hidden);
 $('play').onclick = () => { if (flyT >= FLY.length) flyT = 0; playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
 $('scrub').max = FLY.length * 10; $('scrub').oninput = (e) => { flyT = e.target.value / 10; };
 $('leave').onclick = () => { const p = view.cam.position.clone(), q = view.target.clone(); light = view.sky.t; setMode('orbit'); orbit.target.copy(q); view.cam.position.copy(p); orbit.update(); setLight(light); history.replaceState(null, '', '#four'); $('viewname').textContent = view.site.cams[camI = 0].name; };
-$('clean').onclick = () => { body.classList.add('bare'); $('hint').textContent = 'Tap the picture to bring the controls back.'; hint(); }; canvas.addEventListener('click', () => { if (body.classList.contains('bare')) body.classList.remove('bare'); });
+const showControls = () => { body.classList.remove('bare'); view.club?.labels(!$('picker').hidden && mode !== 'fly'); };
+$('clean').onclick = () => { body.classList.add('bare'); view.club?.labels(false); $('hint').textContent = 'Tap the picture to bring the controls back.'; hint(); }; canvas.addEventListener('click', () => { if (body.classList.contains('bare')) showControls(); });
 
 /* ------------------------------------------------------ walking controls */
 const keys = {}, stick = { id: null, x: 0, y: 0 }, drag = { id: null };
-addEventListener('keydown', (e) => { if (e.target.matches('input')) return; keys[e.code] = 1; if (mode === 'walk' && e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'Escape') { body.classList.remove('bare'); if (mode === 'walk') $('walk').click(); } }); addEventListener('keyup', (e) => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+addEventListener('keydown', (e) => { if (e.target.matches('input, select')) return; keys[e.code] = 1; if (mode === 'walk' && e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'Escape') { showControls(); if (mode === 'walk') $('walk').click(); } }); addEventListener('keyup', (e) => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
 const S = $('stick'), nub = $('nub'); const setStick = (e) => { const r = S.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; nub.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; };
 S.addEventListener('pointerdown', (e) => { stick.id = e.pointerId; S.setPointerCapture(e.pointerId); setStick(e); }); S.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) setStick(e); }); for (const n of ['pointerup', 'pointercancel']) S.addEventListener(n, () => { stick.id = null; stick.x = stick.y = 0; nub.style.transform = ''; });
 canvas.addEventListener('pointerdown', (e) => { if (mode !== 'walk') return; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointermove', (e) => { if (mode !== 'walk' || e.pointerId !== drag.id) return; const k = touch ? 0.0052 : 0.0034; walker.yaw += (e.clientX - drag.x) * k; walker.pitch = Math.max(-1.3, Math.min(1.3, walker.pitch + (e.clientY - drag.y) * k)); drag.x = e.clientX; drag.y = e.clientY; }); for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag.id = null; });
@@ -115,7 +136,7 @@ canvas.addEventListener('pointerdown', (e) => { if (mode !== 'walk') return; dra
 /* ------------------------------------------------------------ main loop */
 const ease = (t) => t * t * (3 - 2 * t); let slow = 0, frames = 0, shadeT = 0;
 function frame(now) {
-  requestAnimationFrame(frame); if (busy || !view?.site || document.hidden) { last = 0; return; } const raw = last ? (now - last) / 1000 : 0.016, dt = Math.min(0.06, raw); last = now; view.tick(dt); if (view.players && view.plays.length && (mode === 'point' ? playing : !calm)) { view.play(dt, mode !== 'point'); if (view.site.matches.length === 1 && view.site.courts.length === 1 && light < 0.93 && (!touch || frames % 2)) shade(); if (mode === 'point') pointBar(); }
+  requestAnimationFrame(frame); if (busy || !view?.site || document.hidden) { last = 0; return; } const raw = last ? (now - last) / 1000 : 0.016, dt = Math.min(0.06, raw); last = now; view.tick(dt); if (view.club) { if (moving) view.play(dt); } else if (view.players && view.plays.length && (mode === 'point' ? playing : !calm)) { view.play(dt, mode !== 'point'); if (view.site.matches.length === 1 && view.site.courts.length === 1 && light < 0.93 && (!touch || frames % 2)) shade(); if (mode === 'point') pointBar(); }
   for (const s of swings) { s.t = Math.min(1, s.t + dt / 0.9); s.f(ease(s.t)); if (s.t === 1) swings.delete(s); shade(); }
   if (mode === 'fly') { if (playing) { flyT = Math.min(FLY.length, flyT + dt); $('scrub').value = flyT * 10; if (flyT >= FLY.length) { playing = false; $('play').textContent = 'Replay'; } } view.fly(flyT); if (now - shadeT > 180) { shadeT = now; shade(); } }
   else if (mode === 'walk') { const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x; walker.yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.7; walker.move(f, s, dt, keys.ShiftLeft ? 16 : 9); walker.place(view.cam); }
@@ -123,7 +144,7 @@ function frame(now) {
   if (dims?.parent) dims.userData.update(view.cam);
   view.render();
   // drop the resolution if this device cannot keep up
-  if (raw < 0.5) { slow += raw; if (++frames === 50) { const a = slow / frames; if (a > 0.042 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize(); } slow = frames = 0; } }
+  if (raw < 0.5) { slow += raw; if (++frames === 50) { const a = slow / frames; if (a > 0.042 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize(); } else if (a > 0.042 && view.club) view.club.ease = Math.min(2.4, view.club.ease * 1.4); /* then let far players move less often */ slow = frames = 0; } }
 }
 addEventListener('resize', () => { if (view) { resize(); fitDims(); } });
 addEventListener('hashchange', () => route(false));

@@ -6,7 +6,7 @@ import { paddleParts } from '../props.js';
 import { I } from './motion.js';
 
 let MAT; const mat = () => MAT ||= lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }));
-const col = (c) => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; }, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), SEG = 14;
+const col = (c) => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; }, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UPPER = 1.04, FORE = 0.93, HAND = 0.86, THIGH = 1.46, SHIN = 1.44, ANKLE = 0.3, SPINE = 1.38;
 
 /* ---------- solid pieces, merged into one coloured mesh each */
@@ -38,13 +38,13 @@ function handGeo(c, grip) { // wrist at the origin, fingers toward +y; grip wrap
 
 /* ---------- soft clothes: rings of vertices swept along a path */
 class Cloth {
-  constructor(rings) { // rings: total count per tube, e.g. [18, 14, 14, 16, 16]
-    this.tubes = []; let n = 0; const ix = []; for (const r of rings) { this.tubes.push(n); for (let i = 0; i < r - 1; i++) for (let j = 0; j < SEG; j++) { const a = n + i * SEG + j, b = n + i * SEG + (j + 1) % SEG, c = a + SEG, d = b + SEG; ix.push(a, b, c, b, d, c); } n += r * SEG; }
+  constructor(rings, SEG = 14, solid = null) { // rings: total count per tube, e.g. [18, 14, 14, 16, 16]. solid: pieces to carry in the same mesh
+    this.seg = SEG; this.tubes = []; let n = 0; const ix = []; for (const r of rings) { this.tubes.push(n); for (let i = 0; i < r - 1; i++) for (let j = 0; j < SEG; j++) { const a = n + i * SEG + j, b = n + i * SEG + (j + 1) % SEG, c = a + SEG, d = b + SEG; ix.push(a, b, c, b, d, c); } n += r * SEG; } this.end = n; if (solid) { for (const i of solid.ix) ix.push(i + n); n += solid.n; }
     this.g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const b = new THREE.BufferAttribute(new Float32Array(n * 3), 3); if (k !== 'color') b.setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(k, b); } this.g.setIndex(ix); this.p = this.g.attributes.position.array; this.n = this.g.attributes.normal.array; this.c = this.g.attributes.color.array;
   }
   // x and z are the ring's across and front directions, a and b its half sizes, q how square it is
-  ring(tube, i, c, x, z, a, b, q = 1, tilt = 0, t = null) { let o = (this.tubes[tube] + i * SEG) * 3; for (let j = 0; j < SEG; j++) { const w = j / SEG * Math.PI * 2; let cs = Math.cos(w), sn = Math.sin(w); if (q !== 1) { cs = Math.sign(cs) * Math.abs(cs) ** q; sn = Math.sign(sn) * Math.abs(sn) ** q; } let nx = 0, ny = 0, nz = 0; const ca = cs * a, sb = sn * b; this.p[o] = c.x + x.x * ca + z.x * sb; this.p[o + 1] = c.y + x.y * ca + z.y * sb; this.p[o + 2] = c.z + x.z * ca + z.z * sb; const na = cs / a, nb = sn / b, l = Math.hypot(na, nb) || 1; nx = (x.x * na + z.x * nb) / l; ny = (x.y * na + z.y * nb) / l; nz = (x.z * na + z.z * nb) / l; if (t) { nx += t.x * tilt; ny += t.y * tilt; nz += t.z * tilt; const m = Math.hypot(nx, ny, nz); nx /= m; ny /= m; nz /= m; } this.n[o] = nx; this.n[o + 1] = ny; this.n[o + 2] = nz; o += 3; } }
-  paint(tube, i, f) { let o = (this.tubes[tube] + i * SEG) * 3; for (let j = 0; j < SEG; j++) { const k = f(j / SEG * Math.PI * 2); this.c[o++] = k[0]; this.c[o++] = k[1]; this.c[o++] = k[2]; } }
+  ring(tube, i, c, x, z, a, b, q = 1, tilt = 0, t = null) { const SEG = this.seg; let o = (this.tubes[tube] + i * SEG) * 3; for (let j = 0; j < SEG; j++) { const w = j / SEG * Math.PI * 2; let cs = Math.cos(w), sn = Math.sin(w); if (q !== 1) { cs = Math.sign(cs) * Math.abs(cs) ** q; sn = Math.sign(sn) * Math.abs(sn) ** q; } let nx = 0, ny = 0, nz = 0; const ca = cs * a, sb = sn * b; this.p[o] = c.x + x.x * ca + z.x * sb; this.p[o + 1] = c.y + x.y * ca + z.y * sb; this.p[o + 2] = c.z + x.z * ca + z.z * sb; const na = cs / a, nb = sn / b, l = Math.hypot(na, nb) || 1; nx = (x.x * na + z.x * nb) / l; ny = (x.y * na + z.y * nb) / l; nz = (x.z * na + z.z * nb) / l; if (t) { nx += t.x * tilt; ny += t.y * tilt; nz += t.z * tilt; const m = Math.hypot(nx, ny, nz); nx /= m; ny /= m; nz /= m; } this.n[o] = nx; this.n[o + 1] = ny; this.n[o + 2] = nz; o += 3; } }
+  paint(tube, i, f) { const SEG = this.seg; let o = (this.tubes[tube] + i * SEG) * 3; for (let j = 0; j < SEG; j++) { const k = f(j / SEG * Math.PI * 2); this.c[o++] = k[0]; this.c[o++] = k[1]; this.c[o++] = k[2]; } }
 }
 // limb stations: distance along (0 to 1 is the first bone, 1 to 2 the second) and radius
 const ARM = [[-0.2, 0.06], [-0.13, 0.15], [-0.02, 0.212], [0.12, 0.232], [0.26, 0.228], [0.44, 0.215], [0.64, 0.205], [0.84, 0.197], [1.0, 0.195], [1.16, 0.19], [1.36, 0.178], [1.58, 0.158], [1.78, 0.138], [1.86, 0.142], [1.9, 0.142], [1.905, 0.09]];
@@ -52,15 +52,29 @@ const LEG = [[-0.06, 0.30], [0.08, 0.355], [0.26, 0.345], [0.46, 0.312], [0.66, 
 // height above the hips, half width, half depth, how much it belongs to the shoulders
 const TORSO = [[-0.42, 0.40, 0.33, 0], [-0.415, 0.505, 0.405, 0], [-0.33, 0.535, 0.43, 0], [-0.2, 0.53, 0.425, 0.02], [-0.06, 0.515, 0.41, 0.06], [0.08, 0.505, 0.40, 0.14], [0.22, 0.50, 0.395, 0.26], [0.36, 0.505, 0.40, 0.4], [0.5, 0.52, 0.41, 0.55], [0.64, 0.54, 0.42, 0.7], [0.78, 0.56, 0.425, 0.84], [0.92, 0.575, 0.42, 0.94], [1.05, 0.60, 0.40, 1], [1.16, 0.615, 0.365, 1], [1.26, 0.59, 0.315, 1], [1.34, 0.49, 0.27, 1], [1.41, 0.33, 0.24, 1], [1.45, 0.235, 0.225, 1], [1.52, 0.215, 0.215, 1], [1.565, 0.205, 0.205, 1], [1.56, 0.15, 0.15, 1]];
 
+// the same figure for someone far away: fewer rings, simple solid pieces, all in one mesh
+const thin = (S, ...i) => i.map(k => S[k]), FAR = { torso: thin(TORSO, 1, 2, 5, 8, 11, 13, 15, 17, 19), arm: thin(ARM, 1, 3, 6, 8, 11, 13, 15), leg: thin(LEG, 1, 3, 6, 9, 11, 13, 14), seg: 8 }, FULL = { torso: TORSO, arm: ARM, leg: LEG, seg: 14 };
+const GEO = new WeakMap(), once = (kit, k, f) => { let g = GEO.get(kit); if (!g) GEO.set(kit, g = {}); return g[k] ||= f(); }; // players in the same kit share their solid pieces
+function farPieces(k) { // in the order head, shoe, shoe, right hand, left hand, paddle
+  const b = (c, ...m) => [ball(8, 6), c, at(...m)], shoe = merge([b(k.shoe, 0, -0.14, 0.17, 0.175, 0.15, 0.44)]);
+  const head = merge([b(k.skin, 0, 0.45, 0.04, 0.285, 0.40, 0.31), b(k.hair, 0, 0.42, -0.09, 0.283, 0.27, 0.26), [new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.53), k.hat === 'band' ? k.hair : k.cap, at(0, 0.60, -0.02, 0.325, 0.36, 0.36, -0.1)], [new THREE.CylinderGeometry(1, 1, 1, 9, 1, true), k.hat === 'band' ? k.cap : k.trim, at(0, 0.655, -0.012, 0.335, 0.12, 0.375, -0.1)], ...(k.long ? [b(k.hair, 0, 0.27, -0.37, 0.09, 0.24, 0.09, 0.35)] : []), ...(k.pom ? [b(k.trim, 0, 1.0, -0.055, 0.105)] : [])]);
+  const hand = (c) => merge([[ball(6, 4), c, at(0, 0.15, 0, 0.12, 0.18, 0.1)]]), pad = merge([[new THREE.CylinderGeometry(0.43, 0.43, 0.08, 10).rotateX(Math.PI / 2), k.paddle, at(0, 1.1, 0, 1, 1.18, 1)], [new THREE.BoxGeometry(0.1, 0.62, 0.08), k.grip || '#e9e6dd', at(0, 0.4, 0)]]);
+  return [head, shoe, shoe, hand(k.gloveR || k.skin), hand(k.glove), pad];
+}
+
 const [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9] = Array.from({ length: 10 }, () => V());
 export class Figure {
-  constructor(kit, scale = 1) {
-    this.s = scale; this.kit = kit; this.root = new THREE.Group(); const m = mat(), mesh = (g) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; this.root.add(q); return q; };
-    this.cloth = new Cloth([TORSO.length, ARM.length, ARM.length, LEG.length, LEG.length]); this.body = mesh(this.cloth.g); this.head = mesh(headGeo(kit)); this.head.scale.setScalar(scale * 1.06); const sg = shoeGeo(kit); this.shoes = [mesh(sg), mesh(sg)]; this.handR = mesh(handGeo(kit.gloveR || kit.skin, true)); this.handL = mesh(handGeo(kit.glove, false)); this.pad = mesh(merge(paddleParts(kit.paddle, kit.grip))); this.paint();
+  constructor(kit, scale = 1, far = false) {
+    const L = this.L = far ? FAR : FULL; this.s = scale; this.kit = kit; this.root = new THREE.Group(); const m = mat(), mesh = (g) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; this.root.add(q); return q; };
+    const T = L.torso.length, A = L.arm.length, G = L.leg.length, P = far ? once(kit, 'far', () => farPieces(kit)) : null;
+    if (far) { const ix = []; let n = 0; for (const g of P) { for (const i of g.index.array) ix.push(i + n); n += g.attributes.position.count; } this.cloth = new Cloth([T, A, A, G, G], L.seg, { ix, n }); } else this.cloth = new Cloth([T, A, A, G, G], L.seg);
+    const piece = (k, f) => far ? new THREE.Object3D() : mesh(once(kit, k, f)), shoe = () => piece('shoe', () => shoeGeo(kit));
+    this.body = mesh(this.cloth.g); this.head = piece('head', () => headGeo(kit)); this.head.scale.setScalar(scale * 1.06); this.shoes = [shoe(), shoe()]; this.handR = piece('handR', () => handGeo(kit.gloveR || kit.skin, true)); this.handL = piece('handL', () => handGeo(kit.glove, false)); this.pad = piece('pad', () => merge(paddleParts(kit.paddle, kit.grip))); this.paint();
+    if (far) { this.solid = [this.head, ...this.shoes, this.handR, this.handL, this.pad].map((o, i) => [o, P[i]]); let c = this.cloth.end * 3; for (const g of P) { this.cloth.c.set(g.attributes.color.array, c); c += g.attributes.color.array.length; } }
   }
   paint() {
     const k = this.kit, C = this.cloth, main = col(k.top), two = col(k.sleeve), tr = col(k.trim), leg = col(k.legs), st = col(k.stripe), hem = main.map(v => v * 0.62);
-    TORSO.forEach(([y], i) => C.paint(0, i, () => { if (y > 1.43) return tr; if (y < -0.3) return hem; if (k.yoke && y > 1.0) return tr; return main; }));
+    const { torso: TORSO, arm: ARM, leg: LEG } = this.L; TORSO.forEach(([y], i) => C.paint(0, i, () => { if (y > 1.43) return tr; if (y < -0.3) return hem; if (k.yoke && y > 1.0) return tr; return main; }));
     for (const t of [1, 2]) ARM.forEach(([u], i) => C.paint(t, i, (w) => u > 1.82 ? tr : k.vest ? two : u < 0.36 && k.yoke ? tr : two));
     for (const t of [3, 4]) LEG.forEach(([u], i) => C.paint(t, i, (w) => { const side = t === 3 ? Math.cos(w) : -Math.cos(w); return side < -0.93 && u < 1.86 ? st : leg; })); C.g.attributes.color.needsUpdate = true;
   }
@@ -85,22 +99,25 @@ export class Figure {
     }
     // torso
     const cR = V(), cF = V(), c = V(), rollR = rC.clone().addScaledVector(sp, this.tip * 0.5).normalize();
-    TORSO.forEach(([y, w, d, k], i) => { const t = Math.max(0, Math.min(1, y / SPINE)); cR.copy(rH).lerp(rollR, k); const l = cR.length(); cR.divideScalar(l || 1); cF.crossVectors(cR, sp).negate().normalize(); if (cF.dot(fH) + cF.dot(fC) < 0) cF.negate(); c.copy(pel).addScaledVector(sp, y * s).addScaledVector(fH, Math.sin(t * Math.PI) * 0.02); const pf = this.kit.puffer && y > -0.3 && y < 1.3 ? 1 + (i % 2 ? 0.035 : -0.02) : 1, prev = TORSO[Math.max(0, i - 1)], next = TORSO[Math.min(TORSO.length - 1, i + 1)], sl = clampN((prev[1] - next[1]) / Math.max(0.1, next[0] - prev[0])); this.cloth.ring(0, i, c, cR, cF, w * s * pf, d * s * pf, 0.86, sl, sp); });
+    const TORSO = this.L.torso; TORSO.forEach(([y, w, d, k], i) => { const t = Math.max(0, Math.min(1, y / SPINE)); cR.copy(rH).lerp(rollR, k); const l = cR.length(); cR.divideScalar(l || 1); cF.crossVectors(cR, sp).negate().normalize(); if (cF.dot(fH) + cF.dot(fC) < 0) cF.negate(); c.copy(pel).addScaledVector(sp, y * s).addScaledVector(fH, Math.sin(t * Math.PI) * 0.02); const pf = this.kit.puffer && y > -0.3 && y < 1.3 ? 1 + (i % 2 ? 0.035 : -0.02) : 1, prev = TORSO[Math.max(0, i - 1)], next = TORSO[Math.min(TORSO.length - 1, i + 1)], sl = clampN((prev[1] - next[1]) / Math.max(0.1, next[0] - prev[0])); this.cloth.ring(0, i, c, cR, cF, w * s * pf, d * s * pf, 0.86, sl, sp); });
     // arms
     const B = V(), E = V(), pole = V(), high = Math.min(1, Math.max(0, (grip.y - shR.y + 0.5 * s) / (1.2 * s)));
-    pole.copy(up).multiplyScalar(-0.75 + high * 0.55).addScaledVector(rC, 0.55 + high * 0.6).addScaledVector(fC, -0.35 - high * 0.25); let p = this.reach(shR, grip, UPPER * s, FORE * s, pole, B, E).clone(); this.miss = E.distanceTo(grip); let bend = V().crossVectors(V().subVectors(E, shR), p).normalize(); this.limb(1, ARM, shR, B, E, bend, 0.02); this.wrist = E.clone();
+    pole.copy(up).multiplyScalar(-0.75 + high * 0.55).addScaledVector(rC, 0.55 + high * 0.6).addScaledVector(fC, -0.35 - high * 0.25); let p = this.reach(shR, grip, UPPER * s, FORE * s, pole, B, E).clone(); this.miss = E.distanceTo(grip); let bend = V().crossVectors(V().subVectors(E, shR), p).normalize(); this.limb(1, this.L.arm, shR, B, E, bend, 0.02); this.wrist = E.clone();
     const fore = V().subVectors(E, B).normalize(); this.hold(this.handR, E, ax, face, s); this.pad.position.copy(E).addScaledVector(ax, HAND); basis(this.pad, V().crossVectors(ax, face), ax, face); this.pad.position.addScaledVector(ax, -1.1); this.pad.scale.setScalar(1);
-    const oh = Math.min(1, Math.max(0, (off.y - shL.y + 0.3) / 1.4)); pole.copy(up).multiplyScalar(-0.8 + oh * 0.4).addScaledVector(rC, -0.6 - oh * 0.5).addScaledVector(fC, -0.3); const near = V().subVectors(off, shL).normalize(), wrist = off.clone().addScaledVector(near, -0.2 * s); p = this.reach(shL, wrist, UPPER * s, FORE * s, pole, B, E).clone(); bend = V().crossVectors(V().subVectors(E, shL), p).normalize(); this.limb(2, ARM, shL, B, E, bend, 0.02); const f2 = V().subVectors(E, B).normalize(); this.handL.position.copy(E); basis(this.handL, V().crossVectors(f2, V().copy(up).addScaledVector(fC, 0.4).normalize()).normalize(), f2, null); this.handL.scale.setScalar(s * 1.05);
+    const oh = Math.min(1, Math.max(0, (off.y - shL.y + 0.3) / 1.4)); pole.copy(up).multiplyScalar(-0.8 + oh * 0.4).addScaledVector(rC, -0.6 - oh * 0.5).addScaledVector(fC, -0.3); const near = V().subVectors(off, shL).normalize(), wrist = off.clone().addScaledVector(near, -0.2 * s); p = this.reach(shL, wrist, UPPER * s, FORE * s, pole, B, E).clone(); bend = V().crossVectors(V().subVectors(E, shL), p).normalize(); this.limb(2, this.L.arm, shL, B, E, bend, 0.02); const f2 = V().subVectors(E, B).normalize(); this.handL.position.copy(E); basis(this.handL, V().crossVectors(f2, V().copy(up).addScaledVector(fC, 0.4).normalize()).normalize(), f2, null); this.handL.scale.setScalar(s * 1.05);
     // legs
     for (const [j, e, tube] of [[I.footL, -1, 3], [I.footR, 1, 4]]) {
       const yaw = g(j + 3), pitch = g(j + 4), f = V(Math.sin(yaw), 0, Math.cos(yaw)), hipJ = pel.clone().addScaledVector(rH, e * 0.245 * s).addScaledVector(up, -0.08 * s), ank = V(g(j), g(j + 1) + (ANKLE + Math.max(0, pitch) * 0.33) * s, g(j + 2)).addScaledVector(f, (-0.1 + Math.max(0, pitch) * 0.05) * s);
-      pole.copy(f).multiplyScalar(0.75).addScaledVector(fH, 0.45).addScaledVector(rH, e * 0.12); const q = this.reach(hipJ, ank, THIGH * s, SHIN * s, pole, B, E).clone(); bend = V().crossVectors(V().subVectors(E, hipJ), q).normalize(); this.limb(tube, LEG, hipJ, B, E, bend, 0.012);
+      pole.copy(f).multiplyScalar(0.75).addScaledVector(fH, 0.45).addScaledVector(rH, e * 0.12); const q = this.reach(hipJ, ank, THIGH * s, SHIN * s, pole, B, E).clone(); bend = V().crossVectors(V().subVectors(E, hipJ), q).normalize(); this.limb(tube, this.L.leg, hipJ, B, E, bend, 0.012);
       const sh = this.shoes[e < 0 ? 0 : 1], pull = E.distanceTo(ank), pt = Math.min(1.1, pitch + pull * 1.6); sh.position.copy(E); sh.rotation.set(pt, yaw, 0, 'YXZ'); sh.scale.setScalar(s);
     }
     // head
     const hd = g(I.headY), hp = g(I.headP); this.head.position.copy(pel).addScaledVector(sp, 1.45 * s); this.head.rotation.set(-hp * 0.75, hd, 0, 'YXZ');
+    if (this.solid) this.carry();
     this.cloth.g.attributes.position.needsUpdate = this.cloth.g.attributes.normal.needsUpdate = true;
   }
+  // far away the solid pieces ride in the clothes' mesh, so a player is one draw
+  carry() { const { p, n, end } = this.cloth; let o = end * 3; for (const [q, g] of this.solid) { q.updateMatrix(); const e = q.matrix.elements, P = g.attributes.position.array, N = g.attributes.normal.array, k = 1 / q.scale.x; for (let i = 0; i < P.length; i += 3, o += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], a = N[i], b = N[i + 1], c = N[i + 2]; for (let j = 0; j < 3; j++) { p[o + j] = e[j] * x + e[j + 4] * y + e[j + 8] * z + e[j + 12]; n[o + j] = (e[j] * a + e[j + 4] * b + e[j + 8] * c) * k; } } } }
   // paddle hand: knuckles round the handle, which runs along the paddle axis
   hold(m, w, ax, face, s) { m.position.copy(w); const y = V().copy(face).addScaledVector(ax, 0.0); const z = V().crossVectors(ax, y).normalize(); basis(m, ax, z.clone().negate(), y); m.position.addScaledVector(z, 0.14 * s); m.scale.setScalar(s * 1.05); }
   dispose() { this.root.traverse(o => o.geometry?.dispose()); }
