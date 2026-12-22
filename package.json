@@ -1,0 +1,17 @@
+{
+  "name": "platform-tennis-models",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx serve site",
+    "test": "node tools/walktest.mjs && node tools/flycheck.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-condensed": "^5.0.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "gl": "9.0.0-rc.10",
+    "jsdom": "^31.3.0",
+    "three": "0.187.0"
+  }
+}

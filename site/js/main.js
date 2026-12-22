@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { View, SCENES, FLY } from './view.js';
+import { SCHEMES, TONE } from './kit.js';
+import { Walker } from './walk.js';
+import { createDims } from './dims.js';
+
+const $ = (id) => document.getElementById(id), body = document.body, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
+const ids = Object.keys(SCENES), canvas = $('c');
+let view, orbit, mode = 'orbit', walker, camI = 0, flyT = 0, playing = false, tween = null, light = 0.8, dims, last = 0, busy = false, queued = null, idle = !calm;
+
+function fail(msg) { $('load').hidden = false; $('loadmsg').textContent = msg; $('bar').hidden = true; }
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { fail('This browser could not start 3D graphics. Try the page in Safari or Chrome.'); }
+
+/* --------------------------------------------------------------- set up */
+let ratio = Math.min(devicePixelRatio || 1, 2);
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); view.size(w, h, h * ratio); view.cam.setViewOffset(w, h, 0, Math.round((mode === 'fly' ? $('flybar') : $('dock')).offsetHeight * 0.36), w, h); /* centre the scene in the part of the screen the controls leave free */ view.fov(view.baseFov || 50); }
+const shade = () => { renderer.shadowMap.needsUpdate = true; };
+function setLight(t, move = true) { light = t; view.sky.set(t); if (move) $('light').value = Math.round(t * 100); $('light').setAttribute('aria-valuetext', t < 0.25 ? 'Day' : t < 0.6 ? 'Sunset' : t < 0.92 ? 'Dusk' : 'Night'); shade(); }
+
+function goCam(i, jump) {
+  const c = view.site.cams; camI = (i + c.length) % c.length; $('viewname').textContent = c[camI].name; if (mode === 'walk') setMode('orbit');
+  const k = view.spot(camI); if (jump || calm) { view.goto(camI); orbit.target.copy(view.target); orbit.update(); tween = null; return; }
+  tween = { t: 0, p0: view.cam.position.clone(), q0: orbit.target.clone(), f0: view.baseFov || 50, p1: new THREE.Vector3(...k.p), q1: new THREE.Vector3(...k.t), f1: k.fov || 50 };
+}
+function setMode(m) {
+  mode = m; body.dataset.mode = m; $('walk').setAttribute('aria-pressed', m === 'walk'); orbit.enabled = m === 'orbit'; tween = null; idle = false; resize();
+  if (m === 'walk') { walker = new Walker(view.site); view.baseFov = 68; view.fov(68); $('hint').textContent = touch ? 'Left thumb walks. Drag anywhere else to look round.' : 'W A S D or arrow keys to walk. Drag to look round.'; hint(); }
+  if (m === 'fly') { playing = true; $('play').textContent = 'Pause'; }
+}
+let hintT; function hint() { $('hint').classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => $('hint').classList.remove('on'), 4200); }
+
+function panel() {
+  const s = view.site, c = s.single, out = [];
+  if (c) out.push(`<fieldset><legend>Court paint</legend><div class="sw">${Object.entries(SCHEMES).map(([k, v]) => `<button type="button" data-scheme="${k}" aria-pressed="${k === c.scheme}"><i style="background:linear-gradient(90deg,${v.sur} 22%,${v.court} 22% 78%,${v.sur} 78%)"></i>${v.name}</button>`).join('')}</div></fieldset>`);
+  const t = (id, label, on) => `<label class="tg"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
+  if (s.dims) out.push(t('dims', 'Show measurements', false), t('boards', 'Swing the snowboards open', false), t('skirt', 'Take the skirting off', false));
+  if (s.courts.some(c => c.doors.length)) out.push(t('doors', 'Doors open', true));
+  out.push(t('snow', 'Falling snow', view.flurry.visible)); $('panelin').innerHTML = out.join('');
+}
+$('panelin').addEventListener('change', (e) => {
+  const on = e.target.checked, s = view.site; if (e.target.id === 'snow') view.flurry.visible = on;
+  if (e.target.id === 'dims') { if (on) { dims ||= createDims(); s.root.add(dims); fitDims(); if (mode === 'orbit') goCam(s.cams.findIndex(c => c.name === 'Straight down')); } else dims?.removeFromParent(); }
+  if (e.target.id === 'boards') swing(0, 1, on, v => s.courts.forEach(c => c.setBoards(v * 0.95))); if (e.target.id === 'doors') swing(0, 1, on, v => s.courts.forEach(c => c.setDoors(v)));
+  if (e.target.id === 'skirt') { s.single.skirt.visible = !on; s.single.under.visible = on; shade(); if (on && mode === 'orbit') flyTo([31, 4.6, 41], [0, 1.6, 4], 44); }
+});
+const fitDims = () => dims?.userData.sprites.forEach(m => m.scale.copy(m.userData.base).multiplyScalar(Math.min(1, Math.max(0.62, innerWidth / 900)) * Math.tan(view.cam.fov * Math.PI / 360) / 0.466));
+function flyTo(p, q, f) { tween = { t: 0, p0: view.cam.position.clone(), q0: orbit.target.clone(), f0: view.baseFov || 50, p1: new THREE.Vector3(...p), q1: new THREE.Vector3(...q), f1: f }; }
+$('panelin').addEventListener('click', (e) => { const b = e.target.closest('[data-scheme]'); if (!b) return; const c = view.site.single; c.setScheme(b.dataset.scheme); c.scheme = b.dataset.scheme; for (const x of $('panelin').querySelectorAll('[data-scheme]')) x.setAttribute('aria-pressed', x === b); });
+const swings = new Set(); function swing(a, b, on, f) { const s = { t: 0, f: (k) => f(on ? k : 1 - k) }; swings.add(s); }
+
+/* -------------------------------------------------------------- loading */
+const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+async function open(id, { fly = false, push = true } = {}) {
+  if (busy) { queued = [id, { fly, push }]; return; } busy = true; const name = fly ? 'fly-by' : id; if (push && location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+  for (const b of $('scenes').children) b.setAttribute('aria-current', b.dataset.id === id ? 'true' : 'false');
+  const cur = $('scenes').querySelector('[data-id=' + id + ']'), box = $('scenes'); box.scrollLeft = cur.offsetLeft - (box.clientWidth - cur.offsetWidth) / 2;
+  if (view?.id !== id) {
+    $('load').hidden = false; $('loadmsg').textContent = `Building ${SCENES[id].title.toLowerCase()}`; await wait(); dims?.removeFromParent(); swings.clear();
+    if (!view) { view = new View(renderer, { shadow: touch ? 1536 : 2048 }); orbit = new OrbitControls(view.cam, canvas); Object.assign(orbit, { enableDamping: true, dampingFactor: 0.07, minDistance: 4, maxDistance: 300, maxPolarAngle: 1.52, rotateSpeed: touch ? 0.55 : 0.7, zoomSpeed: 0.9 }); orbit.addEventListener('start', () => { idle = false; tween = null; }); }
+    view.load(id); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
+  }
+  setLight(light); if (fly) { flyT = 0; setMode('fly'); } else { setMode('orbit'); idle = !calm; goCam(0, true); }
+  renderer.compile(view.scene, view.cam); await wait(); $('load').hidden = true; busy = false; last = 0; if (queued) { const q = queued; queued = null; await open(...q); }
+}
+$('scenes').innerHTML = ids.map(id => { const plan = { court: [[0, 0, 0]], pair: [[-6, 0, 0], [6, 0, 0]], four: [[-8, -9, 0], [8, -9, 0], [-8, 9, 0], [8, 9, 0]], six: [[-11, -9, 0], [0, -9, 0], [11, -9, 0], [-11, 9, 0], [0, 9, 0], [11, 9, 0]] }[id] || [], k = id === 'court' ? 2 : 1; const hut = { shingle: '<path d="M-14 2 0-10 14 2M-10-1V11H10V-1M-2.5 11V3h5v8M8-4v-7h3v9.4"/>', glass: '<path d="M-15-2 15-9M-12-2.6V11H12V-8.2M-6-4V11M0-5.4V11M6-6.8V11"/>', four: '<rect class="f" x="-2.4" y="-3.4" width="4.8" height="6.8"/>', pair: '<rect class="f" x="-3" y="10" width="6" height="4"/>', six: '<rect class="f" x="18" y="-4" width="4" height="8"/>' }[id] || ''; return `<button type="button" data-id="${id}"><svg viewBox="-24 -19 48 38" aria-hidden="true">${plan.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-4" y="-8" width="8" height="16"/><path d="M-4 0H4"/></g>`).join('')}${hut}</svg><span>${SCENES[id].title}</span></button>`; }).join('');
+$('scenes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) open(b.dataset.id); });
+$('prev').onclick = () => goCam(camI - 1); $('next').onclick = () => goCam(camI + 1); $('viewname').onclick = () => goCam(camI);
+$('walk').onclick = () => { if (mode === 'walk') { setMode('orbit'); goCam(camI, true); } else setMode('walk'); };
+$('flyby').onclick = () => open('four', { fly: true });
+$('light').oninput = (e) => { setLight(+e.target.value / 100, false); idle = false; };
+$('more').onclick = () => { const o = $('panel').hidden; $('panel').hidden = !o; $('more').setAttribute('aria-expanded', o); };
+$('play').onclick = () => { if (flyT >= FLY.length) flyT = 0; playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
+$('scrub').max = FLY.length * 10; $('scrub').oninput = (e) => { flyT = e.target.value / 10; };
+$('leave').onclick = () => { const p = view.cam.position.clone(), q = view.target.clone(); light = view.sky.t; setMode('orbit'); orbit.target.copy(q); view.cam.position.copy(p); orbit.update(); setLight(light); history.replaceState(null, '', '#four'); $('viewname').textContent = view.site.cams[camI = 0].name; };
+$('clean').onclick = () => { body.classList.add('bare'); $('hint').textContent = 'Tap the picture to bring the controls back.'; hint(); }; canvas.addEventListener('click', () => { if (body.classList.contains('bare')) body.classList.remove('bare'); });
+
+/* ------------------------------------------------------ walking controls */
+const keys = {}, stick = { id: null, x: 0, y: 0 }, drag = { id: null };
+addEventListener('keydown', (e) => { if (e.target.matches('input')) return; keys[e.code] = 1; if (mode === 'walk' && e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'Escape') { body.classList.remove('bare'); if (mode === 'walk') $('walk').click(); } }); addEventListener('keyup', (e) => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+const S = $('stick'), nub = $('nub'); const setStick = (e) => { const r = S.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = y; nub.style.transform = `translate(${x * R * 0.6}px,${y * R * 0.6}px)`; };
+S.addEventListener('pointerdown', (e) => { stick.id = e.pointerId; S.setPointerCapture(e.pointerId); setStick(e); }); S.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) setStick(e); }); for (const n of ['pointerup', 'pointercancel']) S.addEventListener(n, () => { stick.id = null; stick.x = stick.y = 0; nub.style.transform = ''; });
+canvas.addEventListener('pointerdown', (e) => { if (mode !== 'walk') return; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointermove', (e) => { if (mode !== 'walk' || e.pointerId !== drag.id) return; const k = touch ? 0.0052 : 0.0034; walker.yaw += (e.clientX - drag.x) * k; walker.pitch = Math.max(-1.3, Math.min(1.3, walker.pitch + (e.clientY - drag.y) * k)); drag.x = e.clientX; drag.y = e.clientY; }); for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag.id = null; });
+
+/* ------------------------------------------------------------ main loop */
+const ease = (t) => t * t * (3 - 2 * t); let slow = 0, frames = 0, shadeT = 0;
+function frame(now) {
+  requestAnimationFrame(frame); if (busy || !view?.site || document.hidden) { last = 0; return; } const raw = last ? (now - last) / 1000 : 0.016, dt = Math.min(0.06, raw); last = now; view.tick(dt);
+  for (const s of swings) { s.t = Math.min(1, s.t + dt / 0.9); s.f(ease(s.t)); if (s.t === 1) swings.delete(s); shade(); }
+  if (mode === 'fly') { if (playing) { flyT = Math.min(FLY.length, flyT + dt); $('scrub').value = flyT * 10; if (flyT >= FLY.length) { playing = false; $('play').textContent = 'Replay'; } } view.fly(flyT); if (now - shadeT > 180) { shadeT = now; shade(); } }
+  else if (mode === 'walk') { const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y, s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + stick.x; walker.yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * dt * 1.7; walker.move(f, s, dt, keys.ShiftLeft ? 16 : 9); walker.place(view.cam); }
+  else { if (tween) { tween.t = Math.min(1, tween.t + dt / 1.5); const k = ease(tween.t); view.cam.position.lerpVectors(tween.p0, tween.p1, k); orbit.target.lerpVectors(tween.q0, tween.q1, k); view.baseFov = tween.f0 + (tween.f1 - tween.f0) * k; view.fov(view.baseFov); if (tween.t === 1) tween = null; } orbit.autoRotate = idle && !tween && view.site.cams[camI] === view.site.cams[0]; orbit.autoRotateSpeed = 0.28; orbit.update(); const g = view.site.hf(view.cam.position.x, view.cam.position.z) + 1.2; if (view.cam.position.y < g) view.cam.position.y = g; }
+  if (dims?.parent) dims.userData.update(view.cam);
+  view.render();
+  // drop the resolution if this device cannot keep up
+  if (raw < 0.5) { slow += raw; if (++frames === 50) { const a = slow / frames; if (a > 0.042 && ratio > 1) { ratio = Math.max(1, ratio * 0.8); resize(); } slow = frames = 0; } }
+}
+addEventListener('resize', () => { if (view) { resize(); fitDims(); } });
+addEventListener('hashchange', () => route(false));
+function route(push = true) { const h = location.hash.slice(1); if (h === 'fly-by') return open('four', { fly: true, push }); return open(SCENES[h] ? h : 'four', { push: false }); }
+
+if (renderer) {
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = TONE;
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view ran out of memory. Reload the page to start it again.'); });
+  const start = async (d) => { if (d?.light != null) light = d.light; try { await Promise.race([Promise.all([document.fonts.load('700 150px "Barlow Condensed"'), document.fonts.load('600 66px "Barlow Condensed"')]), new Promise(r => setTimeout(r, 2500))]); } catch {} await route(); requestAnimationFrame(frame); };
+  window.claude?.hot?.snapshot?.(() => ({ light }));
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+}
