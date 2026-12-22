@@ -9,7 +9,7 @@ import * as P from './props.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = DECK_H;
 
 class Site {
-  constructor() { this.root = new THREE.Group(); this.courts = []; this.lampPts = []; this.warmPts = []; this.b = new Batch(); this.solids = []; this.paths = []; this.floors = []; this.ramps = []; this.walls = []; this.smokes = []; U.uCourts.value.forEach(v => v.set(0, 0, 0, 0)); U.uHut.value.set(0, 0, 0, 0); U.uFire.value.set(0, -999, 0); }
+  constructor() { this.root = new THREE.Group(); this.courts = []; this.lampPts = []; this.warmPts = []; this.b = new Batch(); this.solids = []; this.paths = []; this.floors = []; this.ramps = []; this.walls = []; this.smokes = []; this.matches = []; U.uCourts.value.forEach(v => v.set(0, 0, 0, 0)); U.uHut.value.set(0, 0, 0, 0); U.uFire.value.set(0, -999, 0); }
   court(x, z, o = {}) {
     const c = createCourt(o), i = this.courts.length; c.group.position.set(x, H, z); this.root.add(c.group); this.courts.push(c); c.x = x; c.z = z; if (i < MAX_COURTS) U.uCourts.value[i].set(x, z, 0, 1);
     c.lamps.forEach(p => this.lampPts.push(p.clone().add(c.group.position))); this.solids.push([x, z, 15.3, 30.3]); this.floors.push([x - 15.4, z - 30.4, x + 15.4, z + 30.4, H]);
@@ -23,6 +23,7 @@ class Site {
   deck(rects, y, o) { this.root.add(P.decking(rects, y, o)); for (const r of rects) { this.floors.push([...r, y]); this.solids.push([(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2]); } }
   rail(pts, y, o) { P.railing(this.b, pts, y, o); for (let i = 0; i < pts.length - 1; i++) this.walls.push([...pts[i], ...pts[i + 1]]); }
   steps(x, z, ry, w, y, n = 6) { P.steps(this.b, x, z, ry, w, y, { n }); const L = 1.05 * (n - 1) + 0.3, dx = Math.round(Math.sin(ry)), dz = Math.round(Math.cos(ry)); if (dz) { this.ramps.push([x - w / 2, Math.min(z, z + dz * L), x + w / 2, Math.max(z, z + dz * L), 'z', dz > 0 ? y : 0, dz > 0 ? 0 : y]); } else this.ramps.push([Math.min(x, x + dx * L), z - w / 2, Math.max(x, x + dx * L), z + w / 2, 'x', dx > 0 ? y : 0, dx > 0 ? 0 : y]); this.solids.push([x + dx * L / 2, z + dz * L / 2, dz ? w / 2 : L / 2, dz ? L / 2 : w / 2]); }
+  match(i, o = {}) { this.matches.push({ court: i, start: 0, ...o }); } // four players on court i, start seconds into the point
   finish({ flat = 110, trees = {}, fire, res } = {}) {
     // ramps on court stairs were given high-to-low; put them low x first
     this.ramps = this.ramps.map(r => r[4] === 'x' && r[0] > r[2] ? [r[2], r[1], r[0], r[3], 'x', r[6], r[5]] : r);
@@ -45,7 +46,7 @@ const W3 = [{ t: 'win', u: 5, w: 5, h: 4.4, y: 2.7, cols: 4, rows: 3 }];
 function court() {
   const s = new Site(); const c = s.court(0, 0, { scheme: 'blue', stairs: ['+x', '-x'], underside: true, number: 1, open: 0.9 });
   s.paths.push([20, 0, 34, 0, 5], [34, 0, 60, 26, 5], [-20, 0, -30, 0, 4.5]); P.shovel(s.b, 16.2, 0, 6.6, Math.PI / 2, 0.16);
-  const b = s.b; P.ball(b, 3.1, H, 9.4); P.paddle(b, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.32, 0.5, 0.0)).setPosition(11.35, H + 0.02, 0.55), '#23262b');
+  const b = new Batch(); s.match(0); P.ball(b, 3.1, H, 9.4); P.paddle(b, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.32, 0.5, 0.0)).setPosition(11.35, H + 0.02, 0.55), '#23262b'); s.root.add(s.loose = meshes(b.geometries())); // left lying about when nobody is playing
   s.cams = [cam('Corner', [52, 27, 58], [0, 5, 0]), cam('Baseline', [0, H + 5.6, 27], [0, H + 2.4, -6], 62), cam('Through the wire', [18.6, H + 5.2, 20], [4, H + 2, 2], 56), cam('Net and door', [-4.5, H + 5, 9], [14.5, H + 3, -1], 58), cam('Straight down', [0, 92, 0.1], [0, 0, 0], 45), cam('Lights', [27, 19, -33], [10, 21, -14], 50)];
   s.finish({ trees: { near: 60, far: 150, rIn: 64, maples: 12, clear: 18 } });
   s.walk = [0, 24, 0]; s.target = V(0, 5, 0); s.reach = 48; s.dims = true; s.single = c;
@@ -73,7 +74,7 @@ function glass() {
 /* 4. two courts and a cottage */
 function pair() {
   const s = new Site(), b = s.b; s.court(-21, 0, { scheme: 'green', doors: ['+x'], struts: ['-x'], number: 1 }); s.court(21, 0, { scheme: 'green', doors: ['-x'], struts: ['+x'], number: 2 });
-  s.deck([[-5.6, -30, 5.6, 34], [-19, 34, 19, 50]], H, { dir: 1 }); s.rail([[-5.4, -29.8], [5.4, -29.8]], H, {}); s.rail([[-19, 34.3], [-19, 49.8], [-15.5, 49.8]], H); s.rail([[19, 34.3], [19, 49.8], [-9.5, 49.8]], H); s.rail([[-19, 34.3], [-5.6, 34.3]], H); s.rail([[5.6, 34.3], [19, 34.3]], H);
+  s.match(1); s.deck([[-5.6, -30, 5.6, 34], [-19, 34, 19, 50]], H, { dir: 1 }); s.rail([[-5.4, -29.8], [5.4, -29.8]], H, {}); s.rail([[-19, 34.3], [-19, 49.8], [-15.5, 49.8]], H); s.rail([[19, 34.3], [19, 49.8], [-9.5, 49.8]], H); s.rail([[-19, 34.3], [-5.6, 34.3]], H); s.rail([[5.6, 34.3], [19, 34.3]], H);
   s.steps(-12.5, 50, 0, 5.6, H, 6);
   const h = createCottage({ w: 24, d: 16, wallH: 8.4, porch: false, chimney: 'left', color: '#8d6b4f', door: '#a13a2a', base: 3.4, pitch: 0.8, front: [{ t: 'win', u: 4.6, w: 4.2, h: 4.2, y: 2.8 }, { t: 'door', u: 12, w: 3.4, h: 6.8 }, { t: 'win', u: 19.4, w: 4.2, h: 4.2, y: 2.8 }], back: [{ t: 'win', u: 12, w: 13, h: 4.4, y: 2.6, cols: 8, rows: 3 }], right: [{ t: 'win', u: 8, w: 6, h: 4.2, y: 2.8, cols: 4 }], sign: 'PADDLE' });
   s.hut(h, 3, H, 58.4, Math.PI); P.bench(b, -3.9, H, -12, Math.PI / 2, 6); P.bench(b, 3.9, H, 14, -Math.PI / 2, 6); P.bench(b, -4, H, 26, Math.PI / 2, 5); P.highTable(b, -13, H, 40);
@@ -89,6 +90,7 @@ function four() {
   const s = new Site(); s.fly = true;
   const b = s.b, { X, Z } = FOUR, e = X - 15.4; // inner screens stand on the deck edge
   let i = 0; for (const z of [-Z, Z]) for (const x of [-X, X]) { const inner = x < 0 ? '+x' : '-x', outer = x < 0 ? '-x' : '+x'; s.court(x, z, { scheme: 'blue', doors: [inner], struts: [outer], number: ++i, hatch: z < 0 ? -1 : 1 }); }
+  s.match(3); s.match(2, { start: 9.6, swap: true }); s.match(0, { start: 5, swap: true });
   s.deck([[-e, -56, e, 56]], H, { dir: 1, color: '#8c7860' });
   const h = createCottage({ w: 36, d: 24, wallH: 9.6, pitch: 0.66, porch: false, chimney: 'ridge', chimneyX: -9, cupola: true, cupolaX: 4, base: 0, eave: 3.2, rake: 2.6, color: '#9a7350', roof: '#565b5e', door: '#24523f', sign: 'PADDLE HUT', signAt: ['left', 'right'],
     front: [{ t: 'win', u: 6, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }, { t: 'win', u: 18, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }, { t: 'win', u: 30, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }], back: [{ t: 'win', u: 6, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }, { t: 'win', u: 18, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }, { t: 'win', u: 30, w: 8.6, h: 5.2, y: 2.4, cols: 5, rows: 3 }],
@@ -110,6 +112,7 @@ function four() {
 /* 6. six courts joined by walkways */
 function six() {
   const s = new Site(), b = s.b, X = 36, Z = 34; let i = 0; for (const z of [-Z, Z]) for (const x of [-X, 0, X]) { s.court(x, z, { scheme: 'slate', doors: x === 0 ? ['+x', '-x'] : x < 0 ? ['+x'] : ['-x'], struts: x === 0 ? [] : x < 0 ? ['-x'] : ['+x'], number: ++i, hatch: z < 0 ? -1 : 1 }); }
+  s.match(4); s.match(5, { start: 8, swap: true }); s.match(0, { start: 13 });
   const g = 15.4, dk = [[-X + g, -64.4, -g, 64.4], [g, -64.4, X - g, 64.4], [-X - g, -3.6, X + g, 3.6], [X + g, -14, X + g + 24, 14]]; s.deck([dk[0], dk[1], [-X - g, -3.6, -X + g, 3.6], [-g, -3.6, g, 3.6], [X - g, -3.6, X + g, 3.6], dk[3]], H, { dir: 1, color: '#7f7466' });
   for (const x of [-18, 18]) { s.rail([[x - 2.5, 64.2], [x + 2.5, 64.2]], H); s.rail([[x - 2.5, -64.2], [x + 2.5, -64.2]], H); for (const z of [-20, 20, 48, -48]) P.bollard(b, x + (z > 0 ? 2.3 : -2.3), H, z, s.warmPts); } s.rail([[-X - g + 0.2, -3.5], [-X - g + 0.2, 3.5]], H);
   const x0 = X + g, x1 = x0 + 24; s.rail([[x0 + 0.2, 3.8], [x0 + 0.2, 13.8], [x0 + 6, 13.8]], H); s.rail([[x0 + 12, 13.8], [x1 - 0.2, 13.8]], H); s.rail([[x0 + 0.2, -3.8], [x0 + 0.2, -13.8], [x1 - 0.2, -13.8]], H); s.steps(x0 + 9, 14, 0, 6, H, 6);
