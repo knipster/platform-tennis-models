@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U, materials } from './kit.js';
 import { Sky, createRidge, createFlurry, TIMES } from './nature.js';
 import { SCENES, FLY } from './scenes.js';
-import { Play } from './play/play.js';
+import { Play } from './play/play.js'; import { FPS, POSE, I } from './play/motion.js';
 import { POINTS } from '../points/list.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -37,7 +37,10 @@ export class View {
   tick(dt, abs) { this.time = abs ?? this.time + dt; U.uTime.value = this.time; }
   // a camera behind the servers that leans with the ball. c holds where it stands (p) and looks (t)
   chase(c, dt) {
-    const b = this.plays[0].ball.position, k = 1 - Math.exp(-dt * 2.6), H = 3.5; c.p.lerp(V(b.x * 0.4, 15 + H + Math.max(0, b.y - 14) * 0.1, (this.cam.aspect < 1 ? 29.3 : 32.5) - Math.max(0, -b.z - 8) * 0.12), k); c.t.lerp(V(b.x * 0.55, H + Math.min(4, b.y * 0.22), b.z * 0.32 - 2), k);
+    const P = this.plays[0], b = P.ball.position, k = 1 - Math.exp(-dt * 2.6), H = 3.5;
+    // climb and step back while either near player is at the baseline, so a pair lobbing from the back stays in the picture
+    const i = Math.min(P.b.frames - 1, Math.max(0, Math.round(P.t * FPS))) * POSE + I.pel + 2, up = Math.min(1, Math.max(0, (Math.max(...P.b.players.map(p => p.end === 'near' ? p.data[i] : 0)) - 12) / 9));
+    c.p.lerp(V(b.x * (0.4 + up * 0.1), 15 + H + up * 13 + Math.max(0, b.y - 14) * 0.1, (this.cam.aspect < 1 ? 29.3 : 32.5) + up * 12 - Math.max(0, -b.z - 8) * 0.12), k); c.t.lerp(V(b.x * 0.55, H + Math.min(4, b.y * 0.22), b.z * 0.32 - 2 + up * 5), k);
     this.look(c.p.toArray(), c.t.toArray(), 50);
   }
   // move the players on; with loop they start the point again when it ends
