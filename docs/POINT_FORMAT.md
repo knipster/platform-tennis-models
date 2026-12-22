@@ -49,9 +49,12 @@ One point of platform tennis as plain JSON: where four players were, and when an
 | `screen` | meets the side or back wire | |
 | `net` | clips the net cord | |
 | `dead` | the point is over | |
+| `air` | in flight when the film starts or ends | only as the first or last event |
 
 - `stroke` is one of `serve`, `overhead`, `forehand`, `forehand-lob`, `forehand-volley`, `backhand`, `backhand-lob`, `backhand-volley`.
 - `note` (optional) is the line shown under the picture.
+
+**filmed** (optional): `{ "name", "at": [x, y, z], "to": [x, y, z], "fov" }`, the place a point was filmed from. The page adds it to the cameras, so the replay can be held up against the film.
 
 **gestures** (optional): `tap`, when two partners touch paddles.
 
@@ -61,6 +64,10 @@ One point of platform tennis as plain JSON: where four players were, and when an
 - **Bodies.** Turning, footwork, the split step, the swing and the free hand come from the track and the strokes. The paddle meets the ball exactly at each `hit`.
 
 This is why a point from video needs only hits, bounces, screens and player positions. The exact swing and stance on screen are drawn, not measured.
+
+## Add a point
+
+Put the file in `site/points/` and list it in `site/points/list.js`. With more than one in the list, the page shows a button to switch between them, and `#point-<id>` opens one directly.
 
 ## Check a point
 

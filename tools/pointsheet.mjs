@@ -1,7 +1,7 @@
-// Pictures of a point: x.sh tools/pointsheet.mjs WxH@ss outdir light "name|t|x,y,z|tx,ty,tz|fov" ...   Heights are above the deck.
+// Pictures of a point (POINT=name for another file in points/): x.sh tools/pointsheet.mjs WxH@ss outdir light "name|t|x,y,z|tx,ty,tz|fov" ...   Heights are above the deck.
 import { THREE, makeRenderer, grab, savePng } from './render.mjs';
-const { View } = await import('../site/js/view.js'), { Play } = await import('../site/js/play/play.js'), { DECK_H } = await import('../site/js/kit.js'); const point = (await import('../site/points/two-wires.js')).default;
+const { View } = await import('../site/js/view.js'), { Play } = await import('../site/js/play/play.js'), { DECK_H } = await import('../site/js/kit.js'); const point = (await import('../site/points/' + (process.env.POINT || 'two-wires') + '.js')).default;
 const [size, dir, light, ...jobs] = process.argv.slice(2); let [wh, ss] = size.split('@'); ss = +ss || 1; const [w, h] = wh.split('x').map(n => n * ss), r = makeRenderer(w, h), v = new View(r); v.load('court'); v.size(w, h); v.sky.set(+light);
-const p = new Play(point); p.group.position.y = DECK_H; v.site.play?.dispose?.(); v.site.root.add(p.group);
+const p = new Play(point); p.group.position.y = DECK_H; v.setPlayers(false); if (v.site.loose) v.site.loose.visible = false; v.site.root.add(p.group);
 for (const j of jobs) { const [n, t, a, b, f, path] = j.split('|'), up = (q) => { const z = q.split(',').map(Number); z[1] += DECK_H; return z; }; if (path) p.paths(); p.set(+t); let P = a, T = b; if (a.startsWith('@')) { const [id, dx, dy, dz] = a.slice(1).split(','), i = p.b.players.findIndex(q => q.id === id), o = p.figs[i]; const c = o.head.position; T = [c.x, 2.9, c.z].join(','); P = [c.x + +dx, +dy, c.z + +dz].join(','); } v.look(up(P), up(T), +f || 45); r.shadowMap.needsUpdate = true; v.tick(0, 4); v.render(); savePng(grab(r, w, h), w, h, `${dir}/${n}.jpg`, ss); }
 console.log(r.info.render.calls, 'calls', r.info.render.triangles, 'tris err', r.gl_.getError()); process.exit(0);
