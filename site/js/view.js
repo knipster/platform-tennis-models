@@ -3,17 +3,26 @@ import * as THREE from 'three';
 import { U, materials } from './kit.js';
 import { Sky, createRidge, createFlurry, TIMES } from './nature.js';
 import { SCENES, FLY } from './scenes.js';
+import { Play } from './play/play.js';
+import POINT from '../points/two-wires.js';
 
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class View {
   constructor(renderer, { shadow = 2048 } = {}) {
-    this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1.6, 0.25, 1500); this.shadow = shadow; this.target = new THREE.Vector3(); this.time = 0; this.px = 900;
+    this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(50, 1.6, 0.25, 1500); this.shadow = shadow; this.target = new THREE.Vector3(); this.time = 0; this.px = 900; this.plays = []; this.players = true; this.playT = 0; this.rate = 1;
     this.sky = new Sky(this.scene, renderer, { shadow }); this.ridge = createRidge(this.scene); this.scene.add(this.ridge); this.flurry = createFlurry(); this.flurry.visible = false; this.scene.add(this.flurry);
     this.sky.onset = (win, lamp) => { const m = materials(); m.interior.color.setScalar(0.25 + 1.0 * win); m.glow.color.setScalar(0.35 + 1.75 * win); m.lamp.color.set('#fff0d2').multiplyScalar(0.55 + 5 * lamp); m.glass.opacity = 0.34 - 0.24 * win; this.site?.halos.forEach(h => h.material.uniforms.k.value = (h.userData.lamp ? lamp : win) * h.userData.strength); this.ridge.material.uniforms.hem.value.copy(this.sky.hemi.color).multiplyScalar(0.75); this.site?.smokes.forEach(s => s.userData.c.copy(this.scene.fog.color).lerp(new THREE.Color('#ffffff'), 0.25)); this.flurry.material.uniforms.c.value.copy(this.scene.fog.color).lerp(new THREE.Color('#ffffff'), 0.5); };
   }
   load(id) {
-    if (this.site) { this.scene.remove(this.site.root); this.dispose(this.site.root); }
-    this.id = id; const s = this.site = SCENES[id].make(); this.scene.add(s.root); const c = this.sky.sun.shadow.camera; c.left = c.bottom = -s.reach; c.right = c.top = s.reach; c.updateProjectionMatrix(); this.sky.sun.target.position.copy(s.target).setY(4); if (this.sky.t >= 0) { this.sky.envT = -9; this.sky.set(this.sky.t); } this.target.copy(s.target); this.scale(); return s;
+    if (this.site) { this.plays.forEach(p => p.dispose()); this.plays = []; this.scene.remove(this.site.root); this.dispose(this.site.root); }
+    this.id = id; const s = this.site = SCENES[id].make(); this.scene.add(s.root); const c = this.sky.sun.shadow.camera; c.left = c.bottom = -s.reach; c.right = c.top = s.reach; c.updateProjectionMatrix(); this.sky.sun.target.position.copy(s.target).setY(4); if (this.sky.t >= 0) { this.sky.envT = -9; this.sky.set(this.sky.t); } this.target.copy(s.target); this.scale(); this.playT = 0; this.setPlayers(this.players); return s;
   }
+  // the matches being played in this place. They are built the first time they are wanted
+  setPlayers(on) {
+    this.players = on; const s = this.site; if (on && !this.plays.length) this.plays = s.matches.map(m => { const p = new Play(POINT, { cast: s.matches.length === 1 && s.courts.length === 1, swap: m.swap }); p.start = m.start; s.courts[m.court].group.add(p.group); return p; });
+    this.plays.forEach(p => { p.group.visible = on; }); if (s.loose) s.loose.visible = !on; if (on) this.playAt(this.playT);
+  }
+  playAt(t) { this.playT = t; for (const p of this.plays) p.set(p.start ? (t + p.start) % p.length : t); }
   dispose(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
   size(w, h, px = h) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.h = px; this.scale(); }
   scale() { const px = (this.h || 900) / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.scene.traverse(o => { if (o.isPoints && o.material.uniforms?.px) o.material.uniforms.px.value = px; }); }
@@ -24,6 +33,13 @@ export class View {
   spot(i) { const c = this.site.cams[i], d = Math.hypot(...c.p.map((v, k) => v - c.t[k])), a = this.cam.aspect, k = a < 1 && d > 38 ? 1 + 0.45 * Math.min(1, (1 - a) / 0.52) : 1; return { p: c.p.map((v, j) => c.t[j] + (v - c.t[j]) * k), t: c.t, fov: c.fov || 50 }; }
   goto(i) { const c = this.spot(i); this.look(c.p, c.t, c.fov); }
   tick(dt, abs) { this.time = abs ?? this.time + dt; U.uTime.value = this.time; }
+  // a camera behind the servers that leans with the ball. c holds where it stands (p) and looks (t)
+  chase(c, dt) {
+    const b = this.plays[0].ball.position, k = 1 - Math.exp(-dt * 2.6), H = 3.5; c.p.lerp(V(b.x * 0.4, 15 + H + Math.max(0, b.y - 14) * 0.1, (this.cam.aspect < 1 ? 29.3 : 32.5) - Math.max(0, -b.z - 8) * 0.12), k); c.t.lerp(V(b.x * 0.55, H + Math.min(4, b.y * 0.22), b.z * 0.32 - 2), k);
+    this.look(c.p.toArray(), c.t.toArray(), 50);
+  }
+  // move the players on; with loop they start the point again when it ends
+  play(dt, loop = true) { const n = this.plays[0]?.length; if (!n || !this.players) return; let t = this.playT + dt * this.rate; if (t >= n) t = loop ? t % n : n; this.playAt(t); }
   fly(t) {
     if (!this.path) { const K = FLY.keys, n = K.length, tan = (g) => K.map((k, i) => { const a = K[Math.max(0, i - 1)], b = K[Math.min(n - 1, i + 1)]; return g(k).map((_, j) => (g(b)[j] - g(a)[j]) / (b[0] - a[0]) * (i === 0 || i === n - 1 ? 0.55 : 1)); }); this.path = { p: tan(k => k[1]), t: tan(k => k[2]), f: tan(k => [k[3]]) };
       // headings, unwound so the camera always turns the short way and pans level instead of dipping
@@ -34,6 +50,6 @@ export class View {
     this.look(P, T, H([a[3]], [b[3]], this.path.f[i], this.path.f[i + 1])[0]);
     const L = FLY.light; let j = 0; while (j < L.length - 2 && t > L[j + 1][0]) j++; const q = Math.min(1, Math.max(0, (t - L[j][0]) / (L[j + 1][0] - L[j][0]))); this.sky.set(L[j][1] + (L[j + 1][1] - L[j][1]) * q);
   }
-  render() { this.sky.dome.position.copy(this.cam.position); this.r.render(this.scene, this.cam); }
+  render() { for (const p of this.plays) if (p.group.visible) p.see(this.cam); this.sky.dome.position.copy(this.cam.position); this.r.render(this.scene, this.cam); }
 }
 export { SCENES, FLY, TIMES };

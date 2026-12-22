@@ -17,8 +17,11 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 | `#four` | Four courts round a hut, decking and firepit |
 | `#six` | Six courts joined by raised walkways |
 | `#fly-by` | The fly-by of the four-court club |
+| `#point` | Four players play a ten-shot point, with seven cameras, slow motion and the ball's flight |
 
-`four-court-fly-by.mp4` is the same fly-by as a video, 50 seconds at 1920x1080.
+Players are on court in the club scenes too. **Options > Players on court** clears them.
+
+`four-court-fly-by.mp4` is the fly-by as a video, 50 seconds at 1920x1080, filmed before the players were added.
 
 ## Where the measurements come from
 
@@ -35,7 +38,15 @@ The court, net, line and screen figures were also checked against Rule 1 of the 
 
 The club layouts, hut sizes and styles, decking, firepit, furniture and landscape were designed for this project. They are not copies of real places.
 
+## The point
+
+The players are generic figures, not real people, and the point was composed for this project, not taken from a match. Its ball follows gravity, air drag and bounces off the deck and screens. The serve and the play off the screens were checked against the APTA rules in December 2026.
+
+A point is a small JSON file of player positions, hits, bounces and screens. [docs/POINT_FORMAT.md](docs/POINT_FORMAT.md) describes it, so other points can be dropped in.
+
 ## Files
+
+- `site/js/play/` plays a point: `path.js` the ball, `strokes.js` the swings, `motion.js` the movement, `figure.js` the players. `site/points/` holds the points
 
 - `site/js/court.js` builds the court, `hut.js` the huts, `props.js` the firepit and furniture, `nature.js` the sky, snow, trees and fire
 - `site/js/scenes.js` lays out each place and holds the fly-by route

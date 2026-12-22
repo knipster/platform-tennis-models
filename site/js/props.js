@@ -33,6 +33,8 @@ let PG; function paddleGeo() {
   const body = new THREE.ExtrudeGeometry(s, { depth: 0.062, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -0.031); return PG = { body, grip: new THREE.CylinderGeometry(0.056, 0.062, 0.44, 10).translate(0, 0.2, 0) };
 }
 export function paddle(b, m, color) { const g = paddleGeo(); b.add('solid', g.body.toNonIndexed ? (g.body.index ? g.body.toNonIndexed() : g.body) : g.body, m.clone().scale(new THREE.Vector3(1.47, 1.47, 1.0)), color); b.add('solid', g.grip, m.clone().scale(new THREE.Vector3(1.3, 1.47, 1.3)), '#e9e6dd'); }
+// the same paddle as loose parts, handle end at the origin, for a player's hand
+export function paddleParts(color, grip = '#e9e6dd') { const g = paddleGeo(); return [[g.body, color, new THREE.Matrix4().makeScale(1.47, 1.47, 1)], [g.grip, grip, new THREE.Matrix4().makeScale(1.3, 1.47, 1.3)]]; }
 export function ball(b, x, y, z) { b.add('solid', new THREE.SphereGeometry(1.25 / 12, 16, 12), T(x, y + 1.25 / 12, z), '#d8f03a'); }
 
 // railing between points, black posts with thin cables

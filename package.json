@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "npx serve site",
-    "test": "node tools/walktest.mjs && node tools/flycheck.mjs"
+    "test": "node tools/walktest.mjs && node tools/flycheck.mjs && node tools/pointcheck.mjs"
   },
   "devDependencies": {
     "@fontsource/barlow-condensed": "^5.0.0",
