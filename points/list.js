@@ -1,3 +1,9 @@
 // The points that can be watched. Add a file next to this one and list it here. The first is the one played in the clubs.
 import twoWires from './two-wires.js';
-export const POINTS = [{ id: 'two-wires', point: twoWires }];
+import overTheTop from './over-the-top.js';
+import thereAndBack from './there-and-back.js';
+import fourAtTheNet from './four-at-the-net.js';
+import everyCorner from './every-corner.js';
+export const POINTS = [
+  { id: 'two-wires', point: twoWires }, { id: 'over-the-top', point: overTheTop }, { id: 'there-and-back', point: thereAndBack },
+  { id: 'four-at-the-net', point: fourAtTheNet }, { id: 'every-corner', point: everyCorner }];
