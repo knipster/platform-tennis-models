@@ -1,6 +1,6 @@
 // Films the point with the camera that follows the ball: x.sh tools/pointvideo.mjs W H out.mp4 from to light [fps]
 import { THREE, makeRenderer, grab } from './render.mjs'; import { spawn } from 'child_process'; import { once } from 'events';
 const { View } = await import('../site/js/view.js'); const [w, h, out, a, b, light, fps = 30] = process.argv.slice(2).map((v, i) => i === 2 ? v : +v);
-const r = makeRenderer(w, h), v = new View(r); v.load('court'); v.size(w, h); v.sky.set(light); const c = { p: new THREE.Vector3(), t: new THREE.Vector3() }; v.playAt(0); v.chase(c, 9);
+const r = makeRenderer(w, h), v = new View(r); v.load('court'); v.setPlayers(true); v.size(w, h); v.sky.set(light); const c = { p: new THREE.Vector3(), t: new THREE.Vector3() }; v.playAt(0); v.chase(c, 9);
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(fps), '-i', '-', '-vf', 'vflip', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-threads', '1', out], { stdio: ['pipe', 'inherit', 'inherit'] });
 const every = +process.env.EVERY || 1; for (let i = 0; i / fps < b - 1e-6; i++) { v.playAt(i / fps); v.chase(c, 1 / fps); if (i / fps < a - 1e-6 || i % every) continue; v.tick(0, 4 + i / fps); r.shadowMap.needsUpdate = true; v.render(); if (!ff.stdin.write(grab(r, w, h))) await once(ff.stdin, 'drain'); } ff.stdin.end(); await once(ff, 'close'); process.exit(0);

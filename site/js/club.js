@@ -74,11 +74,11 @@ const TR = 22, _m = new THREE.Matrix4(), _q = [0, 0, 0], _v = new THREE.Vector3(
 export class Club {
   // choices: one per court, each 'shuffle', 'none' or a point's id
   constructor(site, points, { choices = [], random = Math.random } = {}) {
-    this.site = site; this.points = points; this.random = random; this.group = new THREE.Group(); this.time = 0; this.ease = 1; this.onchange = null;
+    this.site = site; this.points = points; this.random = random; this.group = new THREE.Group(); this.time = 0; this.ease = 1; this.onchange = null; this.cast = site.courts.length === 1; // shadows on a court by itself
     this.courts = site.courts.map((c, i) => ({ i, x: c.x, z: c.z, root: c.group, box: new THREE.Box3(new THREE.Vector3(c.x - 15, DECK_H, c.z - 30), new THREE.Vector3(c.x + 15, DECK_H + 9, c.z + 30)), choice: 'none', at: -1, next: -1, t: 0, walk: null, people: null, seen: -9, ball: new THREE.Vector3(), show: false }));
     const n = this.courts.length, inst = (g, m, count) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; this.group.add(q); return q; };
     const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.dark = new THREE.InstancedBufferAttribute(new Float32Array(n * 5), 1); flat.setAttribute('dark', this.dark); this.blobs = inst(flat, dot(), n * 5); this.blobs.renderOrder = 1;
-    this.balls = inst(new THREE.SphereGeometry(1, 14, 10), lit(new THREE.MeshStandardMaterial({ color: '#d8f03a', roughness: 0.9, emissive: '#8a9a10', emissiveIntensity: 0.25 })), n);
+    this.balls = inst(new THREE.SphereGeometry(1, 14, 10), lit(new THREE.MeshStandardMaterial({ color: '#d8f03a', roughness: 0.9, emissive: '#8a9a10', emissiveIntensity: 0.25 })), n); this.balls.castShadow = this.cast;
     this.trail = inst(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: '#e4ff4d', transparent: true, opacity: 0.2, depthWrite: false }), n * TR); this.group.traverse(o => { o.userData.play = 1; });
     for (let k = 0; k < n * 5; k++) this.blobs.setMatrixAt(k, _m.makeScale(0, 0, 0)); for (let k = 0; k < n; k++) this.balls.setMatrixAt(k, _m); for (let k = 0; k < n * TR; k++) this.trail.setMatrixAt(k, _m);
     // a club opens on a few different points, to be ready sooner, and spreads over all of them from there
@@ -115,10 +115,13 @@ export class Club {
     c.walk = { ...between(by(b, true), by(n, false)), to, held: n.held >= 0 ? n.order[n.held] : -1, scale: by(n, false).map(p => p[1]) }; c.t = over;
   }
   /* drawing */
-  figure(c, w, far) { c.people ||= dress(c.i).map(kit => ({ kit, near: null, far: null, isFar: true })); const p = c.people[w], k = far ? 'far' : 'near'; if (!p[k]) { p[k] = new Figure(p.kit, 1, far); p[k].root.traverse(o => { o.userData.play = 1; if (o.isMesh) o.castShadow = false; }); c.root.add(p[k].root); } return p[k]; }
+  figure(c, w, far) { c.people ||= dress(c.i).map(kit => ({ kit, near: null, far: null, isFar: true })); const p = c.people[w], k = far ? 'far' : 'near'; if (!p[k]) { p[k] = new Figure(p.kit, 1, far); p[k].root.traverse(o => { o.userData.play = 1; if (o.isMesh) o.castShadow = this.cast; }); c.root.add(p[k].root); } return p[k]; }
   hide(c) { c.people?.forEach(p => { for (const k of ['near', 'far']) if (p[k]) p[k].root.visible = false; }); if (c.show) { for (let k = 0; k < 5; k++) this.blobs.setMatrixAt(c.i * 5 + k, _m.makeScale(0, 0, 0)); this.balls.setMatrixAt(c.i, _m); for (let k = 0; k < TR; k++) this.trail.setMatrixAt(c.i * TR + k, _m); c.show = false; this.dirty = true; } }
+  // out of the way while a single point is being watched
+  show(on) { this.group.visible = on; if (!on) this.courts.forEach(c => this.hide(c)); }
   // put everybody where they are now. px: the height of the picture in pixels
   see(cam, px) {
+    if (!this.group.visible) return;
     cam.updateMatrixWorld(); _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lens = px / (2 * Math.tan(cam.fov * Math.PI / 360)); this.dirty = false; this.drawn = { near: 0, far: 0, posed: 0 };
     for (const c of this.courts) {
       const b = c.at >= 0 ? READY.get(this.point(c)) : null; if (!b?.ready || !_f.intersectsBox(c.box)) { this.hide(c); c.seen = -9; continue; } if (!c.show) { c.show = this.dirty = true; c.seen = -9; }

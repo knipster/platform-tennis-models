@@ -9,7 +9,7 @@ import * as P from './props.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = DECK_H;
 
 class Site {
-  constructor() { this.root = new THREE.Group(); this.courts = []; this.lampPts = []; this.warmPts = []; this.b = new Batch(); this.solids = []; this.paths = []; this.floors = []; this.ramps = []; this.walls = []; this.smokes = []; this.matches = []; U.uCourts.value.forEach(v => v.set(0, 0, 0, 0)); U.uHut.value.set(0, 0, 0, 0); U.uFire.value.set(0, -999, 0); }
+  constructor() { this.root = new THREE.Group(); this.courts = []; this.lampPts = []; this.warmPts = []; this.b = new Batch(); this.solids = []; this.paths = []; this.floors = []; this.ramps = []; this.walls = []; this.smokes = []; U.uCourts.value.forEach(v => v.set(0, 0, 0, 0)); U.uHut.value.set(0, 0, 0, 0); U.uFire.value.set(0, -999, 0); }
   court(x, z, o = {}) {
     const c = createCourt(o), i = this.courts.length; c.group.position.set(x, H, z); this.root.add(c.group); this.courts.push(c); c.x = x; c.z = z; if (i < MAX_COURTS) U.uCourts.value[i].set(x, z, 0, 1);
     c.lamps.forEach(p => this.lampPts.push(p.clone().add(c.group.position))); this.solids.push([x, z, 15.3, 30.3]); this.floors.push([x - 15.4, z - 30.4, x + 15.4, z + 30.4, H]);
@@ -23,7 +23,6 @@ class Site {
   deck(rects, y, o) { this.root.add(P.decking(rects, y, o)); for (const r of rects) { this.floors.push([...r, y]); this.solids.push([(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2]); } }
   rail(pts, y, o) { P.railing(this.b, pts, y, o); for (let i = 0; i < pts.length - 1; i++) this.walls.push([...pts[i], ...pts[i + 1]]); }
   steps(x, z, ry, w, y, n = 6) { P.steps(this.b, x, z, ry, w, y, { n }); const L = 1.05 * (n - 1) + 0.3, dx = Math.round(Math.sin(ry)), dz = Math.round(Math.cos(ry)); if (dz) { this.ramps.push([x - w / 2, Math.min(z, z + dz * L), x + w / 2, Math.max(z, z + dz * L), 'z', dz > 0 ? y : 0, dz > 0 ? 0 : y]); } else this.ramps.push([Math.min(x, x + dx * L), z - w / 2, Math.max(x, x + dx * L), z + w / 2, 'x', dx > 0 ? y : 0, dx > 0 ? 0 : y]); this.solids.push([x + dx * L / 2, z + dz * L / 2, dz ? w / 2 : L / 2, dz ? L / 2 : w / 2]); }
-  match(i, o = {}) { this.matches.push({ court: i, start: 0, ...o }); } // four players on court i, start seconds into the point
   finish({ flat = 110, trees = {}, fire, res } = {}) {
     // ramps on court stairs were given high-to-low; put them low x first
     this.ramps = this.ramps.map(r => r[4] === 'x' && r[0] > r[2] ? [r[2], r[1], r[0], r[3], 'x', r[6], r[5]] : r);
@@ -44,12 +43,12 @@ const W3 = [{ t: 'win', u: 5, w: 5, h: 4.4, y: 2.7, cols: 4, rows: 3 }];
 
 /* 1. the regulation court */
 function court() {
-  const s = new Site(); const c = s.court(0, 0, { scheme: 'blue', stairs: ['+x', '-x'], underside: true, number: 1, open: 0.9 });
+  const s = new Site(); s.court(0, 0, { scheme: 'blue', stairs: ['+x', '-x'], number: 1, open: 0.9 });
   s.paths.push([20, 0, 34, 0, 5], [34, 0, 60, 26, 5], [-20, 0, -30, 0, 4.5]); P.shovel(s.b, 16.2, 0, 6.6, Math.PI / 2, 0.16);
-  const b = new Batch(); s.match(0); P.ball(b, 3.1, H, 9.4); P.paddle(b, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.32, 0.5, 0.0)).setPosition(11.35, H + 0.02, 0.55), '#23262b'); s.root.add(s.loose = meshes(b.geometries())); // left lying about when nobody is playing
+  const b = new Batch(); P.ball(b, 3.1, H, 9.4); P.paddle(b, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.32, 0.5, 0.0)).setPosition(11.35, H + 0.02, 0.55), '#23262b'); s.root.add(s.loose = meshes(b.geometries())); // left lying about when nobody is playing
   s.cams = [cam('Corner', [52, 27, 58], [0, 5, 0]), cam('Baseline', [0, H + 5.6, 27], [0, H + 2.4, -6], 62), cam('Through the wire', [18.6, H + 5.2, 20], [4, H + 2, 2], 56), cam('Net and door', [-4.5, H + 5, 9], [14.5, H + 3, -1], 58), cam('Straight down', [0, 92, 0.1], [0, 0, 0], 45), cam('Lights', [27, 19, -33], [10, 21, -14], 50)];
   s.finish({ trees: { near: 60, far: 150, rIn: 64, maples: 12, clear: 18 } });
-  s.walk = [0, 24, 0]; s.target = V(0, 5, 0); s.reach = 48; s.dims = true; s.single = c;
+  s.walk = [0, 24, 0]; s.target = V(0, 5, 0); s.reach = 48; s.dims = true;
   return s;
 }
 /* 2. shingled hut */

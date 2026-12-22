@@ -10,7 +10,7 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 
 | Address | What it shows |
 |---|---|
-| `#court` | One regulation court, with measurements, four paint schemes, snowboards that open and skirting that comes off |
+| `#court` | One regulation court, with measurements and a drop-down of points to play on it |
 | `#shingle` | Shingled hut with a stone chimney and porch |
 | `#glass` | Timber and glass hut with a firepit terrace |
 | `#pair` | Two courts and a cottage |
@@ -20,6 +20,8 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 | `#point` | Four players play a ten-shot point, with seven cameras, slow motion and the ball's flight |
 
 In the clubs every court plays its own point. **Courts** opens a list with one drop-down for each court: shuffle, one point over and over, or no point, and one that sets them all. While it is open a number stands over each court. Shuffle is the default. It draws a point at random, never the same one twice running, and the players walk to their places in between.
+
+**Options** changes the courts in every view that has any: four paint schemes, snowboards that open, skirting that comes off and doors. In a club it changes all the courts together.
 
 `four-court-fly-by.mp4` is the fly-by as a video, 50 seconds at 1920x1080, filmed before the players were added.
 
