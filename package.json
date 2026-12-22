@@ -2,6 +2,7 @@
   "name": "platform-tennis-models",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "start": "npx serve site",
