@@ -92,7 +92,7 @@ fieldset{border:0;margin:0 0 6px;padding:0}legend{padding:0;margin-bottom:6px;co
 <div id="load"><p id="loadmsg">Loading the 3D library</p><div id="bar"></div></div>
 <script>
 // say what went wrong rather than leaving the loading screen up
-addEventListener('error', (e) => { const l = document.getElementById('load'); if (l.hidden) return; document.getElementById('loadmsg').textContent = 'The 3D view did not start: ' + (e.message || 'could not load ' + (e.target.src || 'a file').split('/').pop()); document.getElementById('bar').hidden = true; }, true);
+addEventListener('error', (e) => { const l = document.getElementById('load'); if (l.hidden) return; const u = e.target && (e.target.src || e.target.href); if (u && new URL(u, location.href).origin !== location.origin) return; /* a blocked outside file (fonts, analytics) is not a failure */ document.getElementById('loadmsg').textContent = 'The 3D view did not start: ' + (e.message || 'could not load ' + (u || 'a file').split('/').pop()); document.getElementById('bar').hidden = true; }, true);
 </script>
 <script type="module" src="js/main.js"></script>
 </body>
