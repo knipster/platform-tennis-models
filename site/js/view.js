@@ -57,6 +57,6 @@ export class View {
     this.look(P, T, H([a[3]], [b[3]], this.path.f[i], this.path.f[i + 1])[0]);
     const L = FLY.light; let j = 0; while (j < L.length - 2 && t > L[j + 1][0]) j++; const q = Math.min(1, Math.max(0, (t - L[j][0]) / (L[j + 1][0] - L[j][0]))); this.sky.set(L[j][1] + (L[j + 1][1] - L[j][1]) * q);
   }
-  render() { if (!this.players) this.club?.see(this.cam, this.h); if (this.site.loose) this.site.loose.visible = !this.players && !this.club.busy; for (const p of this.plays) if (p.group.visible) p.see(this.cam); this.sky.dome.position.copy(this.cam.position); this.r.render(this.scene, this.cam); }
+  render() { if (!this.players) this.club?.see(this.cam, this.h); if (this.site.loose) this.site.loose.visible = !this.players && !this.club.busy; if (this.club) for (const c of this.club.courts) { const m = this.site.courts[c.i].loose; if (m) m.visible = !this.players && c.at < 0; } for (const p of this.plays) if (p.group.visible) p.see(this.cam); this.sky.dome.position.copy(this.cam.position); this.r.render(this.scene, this.cam); }
 }
 export { SCENES, FLY, TIMES };
