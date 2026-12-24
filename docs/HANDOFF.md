@@ -1,6 +1,6 @@
 # Handoff
 
-## Off the Wires ad mockup (2026-12-24, branch `claude/off-the-wires-ad`, not live)
+## Off the Wires ad (2026-12-24, released)
 
 Changed
 - `site/index.html`: an ad for the Off the Wires iPhone and iPad game, only while orbiting. A card bottom left;
@@ -12,8 +12,11 @@ Changed
 Decided
 - Images load from https://www.platform.tennis/img/, because the deploy copies only index.html, js, lib and points.
 
+Release
+- `live` is `git subtree split --prefix=site` of `main`; virtual.platform.tennis deploys it hourly.
+
 Open
-- Owner review. No price shown, no click tracking.
+- The ad and the top button both say "Get the game"; the ad could be dropped or shrunk. No price, no click tracking.
 
 Next
-- On the owner's say: merge to `main` and update the `live` branch, which virtual.platform.tennis deploys hourly.
+- Nothing required.
