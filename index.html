@@ -61,6 +61,24 @@ fieldset{border:0;margin:0 0 6px;padding:0}legend{padding:0;margin-bottom:6px;co
 @media (pointer:coarse){[data-mode=walk] #stick{display:block}}
 @media(max-width:700px){header{padding:12px 0 0 16px;max-width:calc(100% - 176px)}header p{font-size:15px}#go{top:14px;flex-direction:column}#go button{height:42px;padding:0 14px}#pointbar{padding:8px 12px 10px}#pointbar>div{flex-wrap:wrap;gap:8px 6px}#pointbar #ctl button{padding:0 11px}#pointbar #seats{flex:1 1 100%;order:-1}#pick{flex:1 1 100%;order:-2}#rate{min-width:112px}#note{font-size:21px;min-height:50px;display:flex;align-items:center}#tools{flex-wrap:wrap;gap:8px 6px;padding:6px 12px 0}.light{order:-1;flex:1 0 100%;max-width:none;height:40px}#stepper{flex:1 1 120px}#tools>button{padding:0 11px}#prev,#next{width:38px}#scenes{padding:6px 10px 8px}#scenes button{min-width:92px;font-size:14px}#scenes svg{width:40px;height:30px;margin-bottom:2px}#one{flex:1 0 100%;order:-1}#flybar{flex-wrap:wrap;gap:4px 8px;padding:6px 12px 10px}#flybar #scrub{flex:1 0 100%;order:-1}#leave{margin-left:auto}#picker{left:8px;right:8px;width:auto;padding:8px 10px;display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.ct{gap:7px}.ct b{width:28px;height:28px;font-size:19px}.ct.all{grid-column:1/-1;padding-bottom:7px;margin-bottom:3px}.ct select{padding:0 24px 0 9px;background-position:right 8px center}}
 @media(max-height:480px){#scenes svg{display:none}#scenes button{min-height:36px}#panel,#picker{max-height:calc(100vh - var(--bar,104px) - 16px)}#stick{bottom:calc(var(--bar,104px) + 8px);width:104px;height:104px}#nub{inset:30px}header p{display:none}h1{font-size:28px}}
+/* Off the Wires ad: only while orbiting, and out of the way of Options and Courts. A card bottom left; a strip on small screens */
+#otw{position:fixed;left:16px;bottom:calc(var(--bar,164px) + 16px);width:232px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#otw a{display:flex;flex-direction:column;color:var(--ink);text-decoration:none}
+#otw .art{display:block;width:100%;height:118px;object-fit:cover;object-position:50% 55%}
+#otw .in{display:flex;align-items:center;gap:10px;padding:10px 12px}
+#otw .icon{display:block;width:44px;height:44px;border-radius:10px;flex:none}
+#otw b{display:block;font:700 22px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+#otw small{display:block;font-size:13px;line-height:1.25;color:var(--soft);margin-top:2px}
+#otw .get{margin:0 12px 12px;padding:8px;border-radius:4px;background:var(--ball);color:#13200f;text-align:center;font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+#otwx{position:absolute;right:4px;top:4px;width:28px;height:28px;border-radius:50%;background:rgba(13,29,23,.85);font-size:18px;line-height:1}
+body:not([data-mode=orbit]) #otw,body.bare #otw,body:has(#panel:not([hidden])) #otw,body:has(#picker:not([hidden])) #otw{display:none}
+@media(max-width:700px),(max-height:640px){
+#otw{left:12px;right:12px;bottom:calc(var(--bar,164px) + 8px);width:auto;max-width:420px}
+#otw a{flex-direction:row;align-items:center;padding-right:34px}
+#otw .art{display:none}#otw .in{flex:1;padding:8px 10px}#otw .icon{width:38px;height:38px}
+#otw .get{margin:0;padding:9px 12px;flex:none}
+#otwx{top:50%;margin-top:-14px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/controls/OrbitControls.js":"./lib/OrbitControls.js"}}</script>
@@ -90,6 +108,16 @@ fieldset{border:0;margin:0 0 6px;padding:0}legend{padding:0;margin-bottom:6px;co
   <div><button id="pplay" type="button">Pause</button><input id="pscrub" type="range" min="0" max="380" value="0" aria-label="Position in the point"><button id="pback" type="button" aria-label="Previous shot">‹ Shot</button><button id="pnext" type="button" aria-label="Next shot">Shot ›</button></div>
   <div id="ctl"><select id="pick" aria-label="Point to watch" hidden></select><div id="seats"><button id="seatprev" type="button" aria-label="Previous camera">‹</button><button id="seat" type="button" aria-label="Return to this camera">Camera</button><button id="seatnext" type="button" aria-label="Next camera">›</button></div><button id="rate" type="button" data-i="0">Full speed</button><button id="flights" type="button" aria-pressed="false">Ball flight</button><button id="pmore" type="button" aria-expanded="false" aria-controls="panel">Options</button><button id="pleave" type="button">Leave</button></div>
 </section>
+<aside id="otw" aria-label="Advertisement">
+<a href="https://apps.apple.com/us/app/off-the-wires/id6850887237" target="_blank" rel="noopener"><img class="art" src="https://www.platform.tennis/img/otw-court.jpg" alt="">
+<span class="in"><img class="icon" src="https://www.platform.tennis/img/otw-icon.jpg" alt=""><span><b>Off the Wires</b><small>Play it on iPhone and iPad</small></span></span>
+<span class="get">Get the game</span></a>
+<button id="otwx" type="button" aria-label="Close this ad">&times;</button>
+</aside>
+<script>
+// closed stays closed until the tab is closed
+(() => { const ad = document.getElementById('otw'); try { if (sessionStorage.getItem('otw.closed')) ad.remove(); } catch {} document.getElementById('otwx')?.addEventListener('click', () => { ad.remove(); try { sessionStorage.setItem('otw.closed', '1'); } catch {} }); })();
+</script>
 <div id="load"><p id="loadmsg">Loading the 3D library</p><div id="bar"></div></div>
 <script>
 // say what went wrong rather than leaving the loading screen up
