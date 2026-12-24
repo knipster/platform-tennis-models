@@ -109,7 +109,6 @@ $('scenes').innerHTML = ids.map(id => { const plan = { court: [[0, 0, 0]], pair:
 $('scenes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) open(b.dataset.id); });
 $('prev').onclick = () => goCam(camI - 1); $('next').onclick = () => goCam(camI + 1); $('viewname').onclick = () => goCam(camI);
 $('walk').onclick = () => { if (mode === 'walk') { setMode('orbit'); goCam(camI, true); } else setMode('walk'); };
-$('flyby').onclick = () => open('four', { fly: true });
 $('watch').onclick = () => open('court', { point: true });
 // every point in points/list.js by title, with its number of hits. Points measured from film get a group of their own
 {
