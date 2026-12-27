@@ -72,13 +72,14 @@ const dot = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fals
 const TR = 22, _m = new THREE.Matrix4(), _q = [0, 0, 0], _v = new THREE.Vector3(), _f = new THREE.Frustum(), _pose = new Float32Array(POSE);
 
 // a place on the court's own ruler, in the club
-const spot = (c, u, v) => c.turn ? [c.x + v, c.z - u] : [c.x + u, c.z + v];
+const spot = (c, u, v) => c.turn ? [c.x + u * c.cs + v * c.sn, c.z - u * c.sn + v * c.cs] : [c.x + u, c.z + v];
 
 export class Club {
   // choices: one per court, each 'shuffle', 'none' or a point's id
   constructor(site, points, { choices = [], random = Math.random } = {}) {
     this.site = site; this.points = points; this.random = random; this.group = new THREE.Group(); this.time = 0; this.ease = 1; this.onchange = null; this.cast = site.courts.length === 1; // shadows on a court by itself
-    this.courts = site.courts.map((c, i) => ({ i, x: c.x, z: c.z, y: c.y ?? DECK_H, turn: !!c.turn, root: c.group, box: new THREE.Box3(new THREE.Vector3(c.x - (c.turn ? 30 : 15), c.y ?? DECK_H, c.z - (c.turn ? 15 : 30)), new THREE.Vector3(c.x + (c.turn ? 30 : 15), (c.y ?? DECK_H) + 9, c.z + (c.turn ? 15 : 30))), choice: 'none', at: -1, next: -1, t: 0, walk: null, people: null, seen: -9, ball: new THREE.Vector3(), show: false }));
+    const half = (c) => c.turn && c.yaw !== Math.PI / 2 ? [15 * Math.abs(Math.cos(c.yaw)) + 30 * Math.abs(Math.sin(c.yaw)), 15 * Math.abs(Math.sin(c.yaw)) + 30 * Math.abs(Math.cos(c.yaw))] : c.turn ? [30, 15] : [15, 30];
+    this.courts = site.courts.map((c, i) => ({ i, x: c.x, z: c.z, y: c.y ?? DECK_H, turn: !!c.turn, cs: c.yaw === Math.PI / 2 ? 0 : Math.cos(c.yaw || 0), sn: Math.sin(c.yaw || 0), root: c.group, box: new THREE.Box3(new THREE.Vector3(c.x - half(c)[0], c.y ?? DECK_H, c.z - half(c)[1]), new THREE.Vector3(c.x + half(c)[0], (c.y ?? DECK_H) + 9, c.z + half(c)[1])), choice: 'none', at: -1, next: -1, t: 0, walk: null, people: null, seen: -9, ball: new THREE.Vector3(), show: false }));
     const n = this.courts.length, inst = (g, m, count) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; this.group.add(q); return q; };
     const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.dark = new THREE.InstancedBufferAttribute(new Float32Array(n * 5), 1); flat.setAttribute('dark', this.dark); this.blobs = inst(flat, dot(), n * 5); this.blobs.renderOrder = 1;
     this.balls = inst(new THREE.SphereGeometry(1, 14, 10), lit(new THREE.MeshStandardMaterial({ color: '#d8f03a', roughness: 0.9, emissive: '#8a9a10', emissiveIntensity: 0.25 })), n); this.balls.castShadow = this.cast;

@@ -1,9 +1,9 @@
 // Parts that any real club can use: evergreens without snow, open water, docks and boats, cars, terrace furniture, pavers, stairs on
 // sloping ground, gambrel and hipped roofs, and windows set on a wall. A club's own file holds its plan and calls these. One unit is one foot.
 import * as THREE from 'three';
-import { lit, U, materials } from './kit.js';
+import { Batch, lit, U, materials } from './kit.js';
 import { rng, bough } from './textures.js';
-import { spruceGeo } from './nature.js';
+import { spruceGeo, bareKit } from './nature.js';
 import { NOISE, edge, warp, createLeafyTrees } from './summer.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), at = (x, y, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z);
@@ -18,9 +18,16 @@ export const shored = (hf, waters, y) => (x, z) => { let h = hf(x, z), d = 1e9; 
 // for createLand's `snap`: pulls the nearest corners of its grid on to the shore, so that the water's edge is not a sawtooth
 export const shoreline = (waters) => (x, z, res) => { const c = (q) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; warp(m) < Math.abs(q) ? a = m : b = m; } return (110 + 2960 * a * a * a) * 2 / res; }, w = Math.max(c(x), c(z)) * 0.62; let d = 1e9, p; for (const W of waters) for (let i = 0, j = W.length - 1; i < W.length; j = i++) { const [ax, az] = W[j], dx = W[i][0] - ax, dz = W[i][1] - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), q = [ax + dx * t, az + dz * t], e = Math.hypot(x - q[0], z - q[1]); if (e < d) { d = e; p = q; } } return d < w ? p : [x, z]; };
 // the height of the land as it is drawn, between the corners of its grid: for paint and wheels that must touch it
-export function drawn(hf, res = 250) {
-  const X = Array.from({ length: res + 1 }, (_, i) => warp(i / res * 2 - 1)), Y = new Map(), h = (i, j) => { const k = i * 4096 + j; let v = Y.get(k); if (v === undefined) Y.set(k, v = hf(X[i], X[j])); return v; }, cell = (q) => { let a = 0, b = res; while (b - a > 1) { const m = (a + b) >> 1; X[m] <= q ? a = m : b = m; } return a; };
-  return (x, z) => { const i = cell(x), j = cell(z), u = (x - X[i]) / (X[i + 1] - X[i]), v = (z - X[j]) / (X[j + 1] - X[j]), a = h(i, j), b = h(i, j + 1), c = h(i + 1, j + 1), d = h(i + 1, j); return u + v < 1 ? a + (d - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (d - c) * (1 - v); };
+export function drawn(hf, res = 250, [wx, wz] = [warp, warp]) {
+  const line = (w) => Array.from({ length: res + 1 }, (_, i) => w(i / res * 2 - 1)), X = line(wx), Z = line(wz), Y = new Map(), h = (i, j) => { const k = i * 4096 + j; let v = Y.get(k); if (v === undefined) Y.set(k, v = hf(X[i], Z[j])); return v; }, cell = (q, X) => { let a = 0, b = res; while (b - a > 1) { const m = (a + b) >> 1; X[m] <= q ? a = m : b = m; } return a; };
+  return (x, z) => { const i = cell(x, X), j = cell(z, Z), u = (x - X[i]) / (X[i + 1] - X[i]), v = (z - Z[j]) / (Z[j + 1] - Z[j]), a = h(i, j), b = h(i, j + 1), c = h(i + 1, j + 1), d = h(i + 1, j); return u + v < 1 ? a + (d - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (d - c) * (1 - v); };
+}
+// a ruler of its own for a part of a club that stands at another angle: x, z where it starts, yaw as rotation.y. Build on it as on a site (stairs, ramp, rails:
+// b, walls, floors, ramps, warmPts), with `hf` for the ground, then call done() to put everything in its place
+export function frame(s, x, z, yaw) {
+  const c = Math.cos(yaw), n = Math.sin(yaw), f = { x, z, c, s: n }, m = at(x, 0, z, yaw), out = (u, v) => [x + u * c + v * n, z - u * n + v * c], p = { m, yaw, out, b: new Batch(), walls: [], floors: [], ramps: [], warmPts: [], hf: (u, v) => s.hf(...out(u, v)) };
+  p.in = (X, Z) => [(X - x) * c - (Z - z) * n, (X - x) * n + (Z - z) * c];
+  p.done = () => { s.b.append(p.b, m); for (const w of p.walls) s.walls.push([...out(w[0], w[1]), ...out(w[2], w[3]), w[4]]); for (const q of p.floors) s.floors.push([q[0], q[1], q[2], q[3], q[4], f, q[6]]); for (const r of p.ramps) s.ramps.push([r[0], r[1], r[2], r[3], r[4], r[5], r[6], f]); for (const q of p.warmPts) s.warmPts.push(q.clone().applyMatrix4(m)); }; return p;
 }
 // a slab from (x0, z0) to (x1, z1) that runs along `axis` from height a to height b, and can be walked on
 export function ramp(s, x0, z0, x1, z1, axis, a, b, color = '#b9b3a6', k = 'solid') { const X = (x0 + x1) / 2, Z = (z0 + z1) / 2; if (axis === 'x') s.b.bar(k, [x0, a - 0.14, Z], [x1, b - 0.14, Z], z1 - z0, 0.28, { color }); else s.b.bar(k, [X, a - 0.14, z0], [X, b - 0.14, z1], x1 - x0, 0.28, { color }); s.ramps.push([x0, z0, x1, z1, axis, a, b]); }
@@ -145,4 +152,13 @@ let EVER; function evergreen() {
 export function createEvergreens(hf, list) {
   const K = evergreen(), G = new THREE.Group(), r = rng(19), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), S = V(0, 0, 0), P = V(0, 0, 0), c = new THREE.Color(), T = list.map(t => ({ ...t, a: r() * 7, s: r(), y: t.y ?? hf(t.x, t.z) - 0.3 }));
   for (const v of [0, 1]) { const L = T.filter((_, i) => i % 2 === v); if (!L.length) continue; for (const [g, m] of [[K.near[v], K.m], [K.trunk, materials().solid]]) { const o = new THREE.InstancedMesh(g, m, L.length); L.forEach((t, i) => { const w = t.h * (t.w ?? 1); o.setMatrixAt(i, M.compose(P.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.a), S.set(w, t.h, w))); if (m === K.m) o.setColorAt(i, t.tone === 'blue' ? c.setRGB(1.55, 1.5, 1.75).multiplyScalar(0.85 + t.s * 0.25) : t.tone === 'cedar' ? c.setRGB(1.25, 1.5, 0.85).multiplyScalar(0.85 + t.s * 0.25) : c.setRGB(0.8, 0.95, 0.8).multiplyScalar(0.8 + t.s * 0.3)); }); o.castShadow = true; o.frustumCulled = false; G.add(o); } } return G;
+}
+
+/* ------------------------------------------------------------ bare trees */
+// leafless trees without snow, for a mild winter or early spring. list: { x, z, h, w (1 is the usual spread), far (a simple one, for woodland), quiet (throws no shadow) }
+export function createBareTrees(hf, list) {
+  const K = bareKit(), G = new THREE.Group(), r = rng(23), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), S = V(0, 0, 0), P = V(0, 0, 0), c = new THREE.Color(), sets = {};
+  for (const t of list) (sets[(t.far ? 'far' : t.quiet ? 'mid' : 'near') + (r() * 2 | 0)] ||= []).push({ ...t, a: r() * 7, s: r() });
+  for (const [k, L] of Object.entries(sets)) { const far = k[0] === 'f', g = K[far ? 'far' : 'near'][+k.at(-1)]; for (const [geo, mat] of [[g.wood, materials().solid], [g.twigs, K.twigs]]) { const o = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((t, i) => { const w = t.h * (t.w ?? 1); o.setMatrixAt(i, M.compose(P.set(t.x, (t.y ?? hf(t.x, t.z)) - 0.4, t.z), q.setFromAxisAngle(up, t.a), S.set(w, t.h, w))); o.setColorAt(i, c.setRGB(1.02, 0.96, 0.9).multiplyScalar(0.72 + t.s * 0.5)); }); o.castShadow = k[0] === 'n'; o.frustumCulled = false; G.add(o); } }
+  return G;
 }
