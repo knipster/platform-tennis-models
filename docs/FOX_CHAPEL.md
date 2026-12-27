@@ -46,7 +46,7 @@ The Nationals are played in March: [March 17 to 20 in 2005](https://platformtenn
 
 ## The clubhouse deck
 
-The upper floor has a deck along the whole side facing the pool, under the roof, and round the corner along the end facing the tennis courts, with stairs down from the middle of that end. The satellite view shows bare rafters over the head of the stairs, probably in the middle of being built, so that part is drawn with its roof on. Where it runs is from a sketch made for this project. How deep it is and what it looks like is a guess. `node tools/walktest.mjs foxchapelDeck` walks up the stairs and along all of it.
+The upper floor has a deck along the whole side facing the pool, under the roof, and round the corner along the end facing the tennis courts, with stairs down from the middle of that end. The satellite view shows bare rafters over the head of the stairs, probably in the middle of being built, so that part is drawn with its roof on. At the other end, the back, it goes on round the corner: stairs down to the pool, a square place for a table, then a rounded edge along the wing with the green awnings and behind it. Where it runs is from a sketch made for this project, and at the back from a satellite view. How deep it is and what it looks like is a guess. The back wall is red in the satellite view. The colors of the other walls are a guess. `node tools/walktest.mjs foxchapelDeck` walks up the stairs and along all of it.
 
 ## Changing it
 
