@@ -123,14 +123,15 @@ export function spruceGeo(seed, tiers, per) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); return g;
 }
-function mapleGeo(seed) {
+// D: how many times a limb divides. card: the size of the sprays of twigs at the tips
+function mapleGeo(seed, D = 4, first = 0.30, card = 1.9) {
   const r = TX.rng(seed), wood = new Batch(), tw = { p: [], n: [], u: [], i: [] };
   const grow = (a, dir, len, rad, d) => {
     const b = a.clone().addScaledVector(dir, len); wood.rod('b', a.toArray(), b.toArray(), rad, { r1: rad * 0.68, seg: d > 2 ? 7 : d > 1 ? 5 : 3, open: true, color: d > 1 ? '#5d554d' : '#6a6059' });
-    if (d === 0) { for (let k = 0; k < 2; k++) { const s = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(dir).normalize(), L = len * 1.9, base = tw.p.length / 3; for (const [e, f] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { const q = a.clone().lerp(b, 0.35).addScaledVector(dir, f * L).addScaledVector(s, e * L); tw.p.push(...q.toArray()); tw.n.push(0, 1, 0); tw.u.push(e + 0.5, f); } tw.i.push(base, base + 1, base + 2, base, base + 2, base + 3); } return; }
-    const n = d === 4 ? 4 : 3; for (let k = 0; k < n; k++) { const ax = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(dir).normalize(), nd = dir.clone().applyAxisAngle(ax, 0.28 + r() * 0.45 + (d === 4 ? 0.1 : 0)); nd.y += 0.16; nd.normalize(); grow(b.clone().lerp(a, r() * 0.28), nd, len * (0.62 + r() * 0.24), rad * 0.58, d - 1); }
+    if (d === 0) { for (let k = 0; k < 2; k++) { const s = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(dir).normalize(), L = len * card, base = tw.p.length / 3; for (const [e, f] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { const q = a.clone().lerp(b, 0.35).addScaledVector(dir, f * L).addScaledVector(s, e * L); tw.p.push(...q.toArray()); tw.n.push(0, 1, 0); tw.u.push(e + 0.5, f); } tw.i.push(base, base + 1, base + 2, base, base + 2, base + 3); } return; }
+    const n = d === D ? 4 : 3; for (let k = 0; k < n; k++) { const ax = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(dir).normalize(), nd = dir.clone().applyAxisAngle(ax, 0.28 + r() * 0.45 + (d === D ? 0.1 : 0)); nd.y += 0.16; nd.normalize(); grow(b.clone().lerp(a, r() * 0.28), nd, len * (0.62 + r() * 0.24), rad * 0.58, d - 1); }
   };
-  grow(new THREE.Vector3(0, -0.03, 0), new THREE.Vector3((r() - 0.5) * 0.1, 1, (r() - 0.5) * 0.1).normalize(), 0.30, 0.02, 4);
+  grow(new THREE.Vector3(0, -0.03, 0), new THREE.Vector3((r() - 0.5) * 0.1, 1, (r() - 0.5) * 0.1).normalize(), first, 0.02, D);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tw.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(tw.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tw.u, 2)); g.setIndex(tw.i);
   return { wood: wood.geometries().b, twigs: g };
 }
@@ -145,6 +146,7 @@ function treeKit() {
   const trunk = new THREE.CylinderGeometry(0.003, 0.0125, 0.95, 7, 1, true).translate(0, 0.44, 0); trunk.setAttribute('color', new THREE.Float32BufferAttribute(new Array(trunk.attributes.position.count * 3).fill(0).map((_, i) => [0.2, 0.15, 0.12][i % 3]), 3));
   return TREE = { needles, tw, airy, trunk, near: [spruceGeo(3, 27, 10), spruceGeo(8, 24, 11)], far: [spruceGeo(5, 14, 7)], maple: [mapleGeo(4), mapleGeo(11)] };
 }
+let BARE; export const bareKit = () => { const K = treeKit(); return BARE ||= { near: K.maple, far: [mapleGeo(5, 2, 0.36, 2.5), mapleGeo(17, 2, 0.34, 2.7)], twigs: K.airy }; };
 /* keep: test(x,z) true where a tree may stand */
 export function createTrees({ hf, ok, seed = 5, near = 70, far = 170, maples = 16, rIn = 60, rMid = 190, rOut = 430, plant = [], bare = [], airy = false }) {
   const K = treeKit(), G = new THREE.Group(), r = TX.rng(seed), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), S = new THREE.Vector3(), V = new THREE.Vector3(), col = new THREE.Color(), placed = [];

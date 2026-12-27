@@ -19,6 +19,7 @@ export const U = {
   uFireI: { value: 0 },
   uFire: { value: new THREE.Vector3(0, -999, 0) },
   uCourts: { value: Array.from({ length: MAX_COURTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // x, z, turned, 0 or 100 + how far it stands above the usual deck height
+  uTurn: { value: Array.from({ length: MAX_COURTS }, () => new THREE.Vector2(1, 0)) }, // cosine and sine of the way a turned court faces
   uHut: { value: new THREE.Vector4(0, 0, 0, 0) },  // x, z, half width, half depth
   uTime: { value: 0 },
 };
@@ -26,14 +27,14 @@ export const U = {
 // The court lights are worked out in the shader rather than as dozens of real lights,
 // so a six-court club with 36 fixtures still runs on a phone.
 const LIGHT_GLSL = /* glsl */`
-uniform float uLamp, uWin, uFireI, uTime; uniform vec3 uFire; uniform vec4 uCourts[${MAX_COURTS}]; uniform vec4 uHut;
+uniform float uLamp, uWin, uFireI, uTime; uniform vec3 uFire; uniform vec4 uCourts[${MAX_COURTS}]; uniform vec2 uTurn[${MAX_COURTS}]; uniform vec4 uHut;
 vec3 siteLight(vec3 p, vec3 n){
   vec3 E = vec3(0.);
   if(uLamp > .001){
     float s = 0.;
     for(int c=0;c<${MAX_COURTS};c++){
       vec4 C = uCourts[c]; if(C.w < .5) continue;
-      vec2 q = p.xz - C.xy; float up = p.y - (C.w - 100.); vec3 m = n; if(C.z > .5){ q = vec2(-q.y, q.x); m = vec3(-n.z, n.y, n.x); }
+      vec2 q = p.xz - C.xy; float up = p.y - (C.w - 100.); vec3 m = n; if(C.z > .5){ vec2 R = uTurn[c]; q = vec2(q.x*R.x-q.y*R.y, q.x*R.y+q.y*R.x); m = vec3(n.x*R.x-n.z*R.y, n.y, n.x*R.y+n.z*R.x); }
       vec2 o = max(abs(q) - vec2(15.2, 30.2), 0.); float od = length(o); if(od > 46.) continue;
       float low = 1. - smoothstep(2.6, 5.2, up); float mask = mix(1., mix(.4,.24,low), smoothstep(0., .06, od)) * mix(1.,.16,smoothstep(3., 16., od)) * (1. - smoothstep(18., 46., od));
       for(int i=0;i<6;i++){
@@ -87,6 +88,7 @@ export const SCHEMES = {
   tennaqua: { name: 'Tennaqua', court: '#50689e', sur: '#3a7a69', frame: '#1a1c1d', board: '#6f3d25', skirt: '#262b2e', only: 'tennaqua' },
   indiantrail: { name: 'Indian Trail', court: '#4a66a6', sur: '#3f9581', frame: '#1f2a28', board: '#2f6259', skirt: '#24292a', only: 'indiantrail' },
   braeburn: { name: 'Brae Burn', court: '#50668c', sur: '#4a8470', frame: '#16181a', board: '#75472f', skirt: '#23292c', only: 'braeburn' },
+  foxchapel: { name: 'Fox Chapel', court: '#575d7e', sur: '#4a8f79', frame: '#191b1c', board: '#2c3431', skirt: '#23282a', only: 'foxchapel' },
 };
 let gritTex;
 export function courtDeckMaterial(scheme, planks = 55) {
@@ -141,8 +143,8 @@ export function courtDeckMaterial(scheme, planks = 55) {
     // fixtures seen as soft reflections in the painted deck
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */`
       if(uLamp > .001){ vec3 V = normalize(vViewPosition), sp = vec3(0.);
-        for(int c=0;c<${MAX_COURTS};c++){ vec4 C = uCourts[c]; if(C.w<.5) continue; vec2 q = abs(vWP.xz-C.xy); if((C.z>.5 ? max(q.x-30.,q.y-15.) : max(q.x-15.,q.y-30.))>.1) continue;
-          for(int i=0;i<6;i++){ vec2 o = vec2(i<3?-13.2:13.2, float(i-(i<3?0:3)-1)*18.); if(C.z>.5) o = vec2(o.y,-o.x);
+        for(int c=0;c<${MAX_COURTS};c++){ vec4 C = uCourts[c]; if(C.w<.5) continue; vec2 q = vWP.xz-C.xy, R = uTurn[c]; if(C.z>.5) q = vec2(q.x*R.x-q.y*R.y, q.x*R.y+q.y*R.x); q = abs(q); if(max(q.x-15.,q.y-30.)>.1) continue;
+          for(int i=0;i<6;i++){ vec2 o = vec2(i<3?-13.2:13.2, float(i-(i<3?0:3)-1)*18.); if(C.z>.5) o = vec2(o.x*R.x+o.y*R.y, o.y*R.x-o.x*R.y);
             vec3 lw = vec3(C.x+o.x,${(DECK_H + 19.6).toFixed(2)}+C.w-100.,C.y+o.y)-vWP; float d2 = dot(lw,lw); vec3 l = (viewMatrix*vec4(lw/sqrt(d2),0.)).xyz; vec3 h = normalize(l+V);
             sp += pow(max(dot(normal,h),0.),70.)*(.25+.75*pow(1.-max(dot(V,h),0.),3.))*60./d2; } }
         outgoingLight += vec3(1.,.93,.8)*sp*uLamp*.5*(1.-gSeam); }
@@ -152,7 +154,8 @@ export function courtDeckMaterial(scheme, planks = 55) {
   lit(m, extra); m.userData.u = u; return m;
 }
 // composite deck boards, 5.5 in wide, long way along local z (dir 1) or x (dir 0)
-export function boardDeckMaterial(color = '#8a7762', dir = 1, frost = 0.0) {
+// yaw: the angle a whole deck is turned by, as its group's rotation.y
+export function boardDeckMaterial(color = '#8a7762', dir = 1, frost = 0.0, yaw = 0) {
   gritTex ||= TX.grit();
   const u = { uB: { value: new THREE.Color(color) }, uG: { value: gritTex }, uFrost: { value: frost } };
   const m = new THREE.MeshStandardMaterial({ roughness: 0.86 });
@@ -164,7 +167,7 @@ export function boardDeckMaterial(color = '#8a7762', dir = 1, frost = 0.0) {
       float cv(float v,float a,float b,float w){ return clamp((min(v+w*.5,b)-max(v-w*.5,a))/w,0.,1.); }
       float hh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }`)
       .replace('#include <map_fragment>', /* glsl */`
-      vec2 q = ${dir ? 'vWP.xz' : 'vWP.zx'}; vec3 bc = uB; gB = 0.;
+      vec2 q = ${yaw ? `mat2(${Math.cos(yaw).toFixed(5)}, ${Math.sin(yaw).toFixed(5)}, ${(-Math.sin(yaw)).toFixed(5)}, ${Math.cos(yaw).toFixed(5)})*vWP.xz` : 'vWP.xz'}${dir ? '' : '.yx'}; vec3 bc = uB; gB = 0.;
       if(vN0.y > .5){ vec2 fw = max(fwidth(q),vec2(1e-4)); const float P = .479; float px = q.x/P, id = floor(px); float ro = hh(vec2(id,2.))*16.; float seg = floor((q.y+ro)/16.);
         float sd = (fract(px)-step(.5,fract(px)))*P, sy = q.y+ro-16.*floor((q.y+ro)/16.+.5), t = hh(vec2(id,seg)), f = smoothstep(.25,.9,fw.x/P);
         float gap = mix(cv(sd,-.013,.013,fw.x),.026/P,f); gap = max(gap, cv(sy,-.01,.01,fw.y)*(1.-f)); gB = gap;
@@ -173,7 +176,7 @@ export function boardDeckMaterial(color = '#8a7762', dir = 1, frost = 0.0) {
         float fr = smoothstep(.52,.72,g2.b*.7+g2.r*.45)*uFrost; bc = mix(bc, vec3(.86,.9,.95), fr*(.35+.4*g.g)); }
       diffuseColor.rgb = bc;`);
   };
-  extra.key = 'boards' + dir; return lit(m, extra);
+  extra.key = 'boards' + dir + (yaw ? yaw.toFixed(5) : ''); return lit(m, extra);
 }
 
 /* -------------------------------------------------------------- material set */
@@ -267,6 +270,11 @@ export class Batch {
       C ? b.c.push(C.getX(i) * _c.r, C.getY(i) * _c.g, C.getZ(i) * _c.b) : b.c.push(_c.r, _c.g, _c.b);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) b.i.push(g.index.getX(i) + base); else for (let i = 0; i < P.count; i++) b.i.push(i + base);
+    return this;
+  }
+  // everything in another batch, moved and turned by m
+  append(o, m) {
+    _nm.getNormalMatrix(m); for (const [k, a] of Object.entries(o.g)) { const b = this.bin(k), base = b.p.length / 3; for (let i = 0; i < a.p.length; i += 3) { _v.set(a.p[i], a.p[i + 1], a.p[i + 2]).applyMatrix4(m); _n.set(a.n[i], a.n[i + 1], a.n[i + 2]).applyMatrix3(_nm).normalize(); b.p.push(_v.x, _v.y, _v.z); b.n.push(_n.x, _n.y, _n.z); } for (const v of a.u) b.u.push(v); for (const v of a.c) b.c.push(v); for (const v of a.i) b.i.push(v + base); }
     return this;
   }
   // flat polygon in 3D, points anticlockwise seen from the front, uv in feet from uf(point)

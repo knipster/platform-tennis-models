@@ -16,7 +16,7 @@ export class View {
   }
   load(id) {
     if (this.site) { if (this.club) { this.picks[this.id] = this.club.choices; this.club.dispose(); this.club = null; } this.plays.forEach(p => p.dispose()); this.plays = []; this.scene.remove(this.site.root); this.dispose(this.site.root); }
-    this.id = id; const s = this.site = SCENES[id].make(); this.scene.add(s.root); this.sky.bounce = s.bounce || null; this.sky.bearing = s.bearing || null; [this.scene.fog.near, this.scene.fog.far] = s.haze || [170, 760]; const low = s.ridge || 1; this.ridge.scale.y = low; this.ridge.position.y = 105 * low - 45; /* flat country has a low skyline, on the same foot */ const c = this.sky.sun.shadow.camera; c.left = c.bottom = -s.reach; c.right = c.top = s.reach; c.updateProjectionMatrix(); this.sky.sun.target.position.copy(s.target).setY(4); if (this.sky.t >= 0) { this.sky.envT = -9; this.sky.set(this.sky.t); } this.target.copy(s.target); this.scale(); this.playT = 0;
+    this.id = id; const s = this.site = SCENES[id].make(); this.scene.add(s.root); this.sky.bounce = s.bounce || null; this.sky.bearing = s.bearing || null; [this.scene.fog.near, this.scene.fog.far] = s.haze || [170, 760]; const low = s.ridge || 1; this.ridge.scale.y = low; this.ridge.position.y = 105 * low - 45; /* flat country has a low skyline, on the same foot */ const c = this.sky.sun.shadow.camera; c.left = c.bottom = -s.reach; c.right = c.top = s.reach; c.near = s.follow ? -420 : 10; c.far = s.follow ? 940 : 520; this.sky.sun.shadow.bias = s.follow ? -0.0002 : -0.0004; this.lit = null; c.updateProjectionMatrix(); this.sky.sun.target.position.copy(s.target).setY(4); if (this.sky.t >= 0) { this.sky.envT = -9; this.sky.set(this.sky.t); } this.target.copy(s.target); this.scale(); this.playT = 0;
     if (s.courts.length) { this.club = new Club(s, POINTS, { choices: this.picks[id] || s.opens || (s.courts.length === 1 ? ['none'] : []), random: this.random }); s.root.add(this.club.group); } this.setPlayers(false); return s;
   }
   // watching one point on the single court, with its own clock. Otherwise the courts play what they are set to, in club.js
@@ -57,6 +57,11 @@ export class View {
     this.look(P, T, H([a[3]], [b[3]], this.path.f[i], this.path.f[i + 1])[0]);
     const L = FLY.light; let j = 0; while (j < L.length - 2 && t > L[j + 1][0]) j++; const q = Math.min(1, Math.max(0, (t - L[j][0]) / (L[j + 1][0] - L[j][0]))); this.sky.set(L[j][1] + (L[j + 1][1] - L[j][1]) * q);
   }
-  render() { if (!this.players) this.club?.see(this.cam, this.h); if (this.site.loose) this.site.loose.visible = !this.players && !this.club.busy; if (this.club) for (const c of this.club.courts) { const m = this.site.courts[c.i].loose; if (m) m.visible = !this.players && c.at < 0; } for (const p of this.plays) if (p.group.visible) p.see(this.cam); this.sky.dome.position.copy(this.cam.position); this.r.render(this.scene, this.cam); }
+  // a place too wide for one map of shadows: the map goes where the camera looks, and is wide or fine as the camera is far or near
+  follow() {
+    const c = this.cam, d = c.getWorldDirection(V(0, 0, 0)), g = this.site.target.y, down = d.y < -0.02 ? (c.position.y - g) / -d.y : 1e9, far = Math.min(down, 70 + Math.max(0, c.position.y - g) * 1.6, 420), R = [95, 150, 260, 430].find(r => r > far * 0.95) || 430, p = c.position.clone().addScaledVector(d, far * 0.8).setY(4), L = this.lit; if (L && L.R === R && L.p.distanceTo(p) < R * 0.16) return;
+    this.lit = { R, p }; const q = this.sky.sun.shadow.camera; q.left = q.bottom = -R; q.right = q.top = R; q.updateProjectionMatrix(); this.sky.aim(p); this.r.shadowMap.needsUpdate = true;
+  }
+  render() { if (this.site.follow && this.sky.dir) this.follow(); if (!this.players) this.club?.see(this.cam, this.h); if (this.site.loose) this.site.loose.visible = !this.players && !this.club.busy; if (this.club) for (const c of this.club.courts) { const m = this.site.courts[c.i].loose; if (m) m.visible = !this.players && c.at < 0; } for (const p of this.plays) if (p.group.visible) p.see(this.cam); this.sky.dome.position.copy(this.cam.position); this.r.render(this.scene, this.cam); }
 }
 export { SCENES, FLY, TIMES };
