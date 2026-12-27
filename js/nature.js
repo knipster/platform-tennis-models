@@ -109,7 +109,7 @@ export function createGround(site, hf, res = 190) {
 }
 
 /* ----------------------------------------------------------------- trees */
-function spruceGeo(seed, tiers, per) {
+export function spruceGeo(seed, tiers, per) {
   const r = TX.rng(seed), p = [], n = [], u = [], c = [], ix = [];
   const H = 1;
   for (let t = 0; t < tiers; t++) {
