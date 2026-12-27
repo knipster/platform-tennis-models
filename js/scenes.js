@@ -49,7 +49,7 @@ export class Site {
 const cam = (name, p, t, fov) => ({ name, p, t, fov });
 const W3 = [{ t: 'win', u: 5, w: 5, h: 4.4, y: 2.7, cols: 4, rows: 3 }];
 
-/* 1. the regulation court */
+/* 1. the reference court: one court to regulation size */
 function court() {
   const s = new Site(); s.court(0, 0, { scheme: 'blue', stairs: ['+x', '-x'], number: 1, open: 0.9 });
   s.paths.push([20, 0, 34, 0, 5], [34, 0, 60, 26, 5], [-20, 0, -30, 0, 4.5]); P.shovel(s.b, 16.2, 0, 6.6, Math.PI / 2, 0.16);
@@ -130,19 +130,21 @@ function six() {
   s.finish({ flat: 165, fire: V(x0 + 14, H + 1.05, -4.5), res: 210, trees: { near: 110, far: 190, rIn: 90, rMid: 230, maples: 22, clear: 16, skip: (x, z) => x > 50 && z > 8 && z < 130 && x < 140, plant: [[-66, -30, 54], [-65, 8, 48], [-67, 42, 52], [-20, -84, 56], [14, -82, 50], [44, -80, 46], [94, -36, 52]] } });
   s.walk = [x0 + 9, 50, 0]; s.target = V(12, 5, 0); s.reach = 118; return s;
 }
+// kind puts a place in its menu: 'Real club' under Real facilities, 'Generic club' and 'Hut' under Generic facilities, 'Reference' beside them.
+// note is the small line under its name there; a real club's note is its town, and the menu adds the number of courts
 export const SCENES = {
-  court: { title: 'Regulation court', kind: 'Model', blurb: '60 by 30 ft deck, 12 ft screens, doors on the net line', make: court },
-  shingle: { title: 'Shingled hut', kind: 'Model', blurb: 'Cedar shingles, stone chimney, covered porch', make: shingle },
-  glass: { title: 'Timber and glass hut', kind: 'Model', blurb: 'Full height windows and a firepit terrace', make: glass },
-  pair: { title: 'Two courts', kind: 'Scene', blurb: 'A small club with a cottage at the end of the walk', make: pair },
-  four: { title: 'Four courts', kind: 'Scene', blurb: 'Hut, decking and firepit in the middle', make: four },
-  six: { title: 'Six courts', kind: 'Scene', blurb: 'Two rows joined by raised walkways', make: six },
-  roxbury: { title: 'Roxbury', kind: 'Real club', blurb: 'Roxbury Swim and Tennis Club in Stamford, CT, modeled from a satellite view', make: () => roxbury(Site) },
-  foxmeadow: { title: 'Fox Meadow', kind: 'Real club', blurb: 'Fox Meadow Tennis Club in Scarsdale, NY, in winter, modeled from satellite views', make: () => foxmeadow(Site) },
-  tennaqua: { title: 'Tennaqua', kind: 'Real club', blurb: 'Tennaqua Swim and Racquet Club in Deerfield, IL, in winter, modeled from satellite views', make: () => tennaqua(Site) },
-  indiantrail: { title: 'Indian Trail', kind: 'Real club', blurb: 'Indian Trail Club in Franklin Lakes, NJ, in early fall, modeled from satellite views', make: () => indiantrail(Site) },
-  braeburn: { title: 'Brae Burn', kind: 'Real club', blurb: 'Brae Burn Country Club in West Newton, MA, modeled from satellite views', make: () => braeburn(Site) },
-  foxchapel: { title: 'Fox Chapel', kind: 'Real club', blurb: 'Fox Chapel Racquet Club in Pittsburgh, PA (Nationals setup). The temporary courts, bleachers and tents are an unofficial guess', make: () => foxchapel(Site) },
+  court: { title: 'Reference court', kind: 'Reference', note: '60 by 30 ft deck', blurb: '60 by 30 ft deck, 12 ft screens, doors on the net line', make: court },
+  shingle: { title: 'Shingled hut', kind: 'Hut', note: 'Stone chimney and porch', blurb: 'Cedar shingles, stone chimney, covered porch', make: shingle },
+  glass: { title: 'Timber and glass hut', kind: 'Hut', note: 'Firepit terrace', blurb: 'Full height windows and a firepit terrace', make: glass },
+  pair: { title: 'Two courts', kind: 'Generic club', note: 'With a cottage', blurb: 'A small club with a cottage at the end of the walk', make: pair },
+  four: { title: 'Four courts', kind: 'Generic club', note: 'Round a hut and firepit', blurb: 'Hut, decking and firepit in the middle', make: four },
+  six: { title: 'Six courts', kind: 'Generic club', note: 'Joined by raised walkways', blurb: 'Two rows joined by raised walkways', make: six },
+  roxbury: { title: 'Roxbury', kind: 'Real club', note: 'Stamford, CT', blurb: 'Roxbury Swim and Tennis Club in Stamford, CT, modeled from a satellite view', make: () => roxbury(Site) },
+  foxmeadow: { title: 'Fox Meadow', kind: 'Real club', note: 'Scarsdale, NY', blurb: 'Fox Meadow Tennis Club in Scarsdale, NY, in winter, modeled from satellite views', make: () => foxmeadow(Site) },
+  tennaqua: { title: 'Tennaqua', kind: 'Real club', note: 'Deerfield, IL', blurb: 'Tennaqua Swim and Racquet Club in Deerfield, IL, in winter, modeled from satellite views', make: () => tennaqua(Site) },
+  indiantrail: { title: 'Indian Trail', kind: 'Real club', note: 'Franklin Lakes, NJ', blurb: 'Indian Trail Club in Franklin Lakes, NJ, in early fall, modeled from satellite views', make: () => indiantrail(Site) },
+  braeburn: { title: 'Brae Burn', kind: 'Real club', note: 'West Newton, MA', blurb: 'Brae Burn Country Club in West Newton, MA, modeled from satellite views', make: () => braeburn(Site) },
+  foxchapel: { title: 'Fox Chapel', kind: 'Real club', note: 'Pittsburgh, PA', blurb: 'Fox Chapel Racquet Club in Pittsburgh, PA (Nationals setup). The temporary courts, bleachers and tents are an unofficial guess', make: () => foxchapel(Site) },
 };
 /* fly-by of the four courts: camera and look-at points with times in seconds */
 export const FLY = {
