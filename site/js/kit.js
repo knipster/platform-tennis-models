@@ -84,6 +84,7 @@ export const SCHEMES = {
   red: { name: 'Green on red', court: '#2f624a', sur: '#7d4334', frame: '#20241f', board: '#6d3b27' },
   roxbury: { name: 'Roxbury', court: '#566b90', sur: '#4f8374', frame: '#1a1c1e', board: '#8c3a2e', skirt: '#1f4a3c', only: 'roxbury' }, // offered at that club alone
   foxmeadow: { name: 'Fox Meadow', court: '#4a639c', sur: '#5b9788', frame: '#1c2b25', board: '#33564a', skirt: '#33564a', only: 'foxmeadow' },
+  tennaqua: { name: 'Tennaqua', court: '#50689e', sur: '#3a7a69', frame: '#1a1c1d', board: '#6f3d25', skirt: '#262b2e', only: 'tennaqua' },
 };
 let gritTex;
 export function courtDeckMaterial(scheme, planks = 55) {
