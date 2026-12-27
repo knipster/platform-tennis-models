@@ -1,5 +1,12 @@
 # Handoff
 
+## Parts shared by the real clubs (2026-12-27)
+
+- `site/js/clubparts.js` is new and changes nothing for the places already there. A new club can take water, docks, boats, cars, umbrellas and tables, pavers, stairs, ramps, gambrel and hipped roofs, windows, hedges, flower beds and snowless evergreens from it.
+- `createLand` in `summer.js` takes two new settings: `sand` (bare ground in place of rock) and `snap` (a clean shoreline). `createLeafyTrees` takes `tint` for fall colors and `y` for a foot off the ground.
+- `kit.js` lights up to ten courts in one place (it was six), and `walk.js` lets a place say how far you can `roam`.
+- A new real club adds a row to `SCHEMES` in `kit.js`, to `SCENES` in `scenes.js`, to the icons in `main.js`, and to `tools/domtest.mjs` and `tools/walktest.mjs`. Two club branches that add rows side by side conflict there when merged: keep both rows.
+
 ## Off the Wires ad (2026-12-24, released)
 
 Changed

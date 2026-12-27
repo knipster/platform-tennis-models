@@ -19,6 +19,7 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 | `#roxbury` | A real club: Roxbury Swim and Tennis Club in Stamford, CT, with its four stepped paddle courts |
 | `#foxmeadow` | A real club: Fox Meadow Tennis Club in Scarsdale, NY, with nine paddle courts and wooden stands beside court 1 |
 | `#tennaqua` | A real club: Tennaqua Swim and Racquet Club in Deerfield, IL, with six paddle courts round a lodge, under snow |
+| `#indiantrail` | A real club: Indian Trail Club in Franklin Lakes, NJ, with ten paddle courts between a clubhouse, a lake and its docks |
 | `#fly-by` | The fly-by of the four-court club |
 | `#point` | Four players play a ten-shot point, with seven cameras, slow motion and the ball's flight |
 
@@ -55,6 +56,10 @@ Tennaqua is laid out from four satellite views solved together, with details fro
 
 ![Tennaqua at dusk](previews/tennaqua.jpg)
 
+Indian Trail is laid out from a straight-down satellite view and two slanted ones solved together, with details from a photo. [docs/INDIAN_TRAIL.md](docs/INDIAN_TRAIL.md) says what is measured, what is read from pictures and what is a guess. The project isn't connected with the club.
+
+![Indian Trail from the air](previews/indian-trail.jpg)
+
 ## The point
 
 The players are generic figures, not real people, and the point was composed for this project, not taken from a match. Its ball follows gravity, air drag and bounces off the deck and screens. The serve and the play off the screens were checked against the APTA rules in December 2026.
@@ -73,6 +78,7 @@ PaddleClip and CharitiesClip were measured from video. The ball and the players'
 - `site/js/roxbury.js` is the plan of Roxbury in feet, its clubhouse, tennis and pickleball. `summer.js` makes what a green place on a slope needs: ground from a list of heights, lawn, rock, paths, dry stone walls and leafy trees
 - `site/js/foxmeadow.js` is the plan of Fox Meadow in feet and its clubhouse. `winter.js` makes what a snowy real place needs: plowed parking, fieldstone, clapboard, hedges, wooden stands and the people in them
 - `site/js/tennaqua.js` is the plan of Tennaqua in feet, its lodge, pools, playground and highway wall
+- `site/js/indiantrail.js` is the plan of Indian Trail in feet and its clubhouse. `clubparts.js` makes parts for any real club: lakes, docks, boats, cars, terrace furniture, stairs, roofs, windows, hedges and evergreens
 - `site/js/kit.js` holds the materials and lighting, and `textures.js` makes every texture in code
 - `site/lib/` is three.js 0.187.0, under its own MIT licence
 - `tools/clubtest.mjs` plays ten minutes on six courts and checks the shuffle and the walks between points

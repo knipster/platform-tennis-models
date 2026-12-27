@@ -18,7 +18,7 @@ export class Walker {
   move(fwd, side, dt, speed = 9) {
     const L = Math.hypot(fwd, side); if (L > 1) { fwd /= L; side /= L; }
     const n = Math.max(1, Math.ceil(speed * dt / 0.35)), h = speed * dt / n, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
-    for (let i = 0; i < n; i++) { const dx = (-s * fwd + c * side) * h, dz = (-c * fwd - s * side) * h; for (const [ax, az] of [[dx, dz], [dx, 0], [0, dz]]) { const x = this.x, z = this.z; this.x += ax; this.z += az; this.push(); if (this.blocked(this.x, this.z, this.floor) || Math.hypot(this.x, this.z) > 235) { this.x = x; this.z = z; continue; } this.floor = this.floorAt(this.x, this.z, this.floor); break; } }
+    for (let i = 0; i < n; i++) { const dx = (-s * fwd + c * side) * h, dz = (-c * fwd - s * side) * h; for (const [ax, az] of [[dx, dz], [dx, 0], [0, dz]]) { const x = this.x, z = this.z; this.x += ax; this.z += az; this.push(); if (this.blocked(this.x, this.z, this.floor) || Math.hypot(this.x, this.z) > (this.s.roam ?? 235)) { this.x = x; this.z = z; continue; } this.floor = this.floorAt(this.x, this.z, this.floor); break; } }
     this.y += (this.floor - this.y) * Math.min(1, dt * 11);
   }
   place(cam) { cam.position.set(this.x, this.y + EYE, this.z); cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); }

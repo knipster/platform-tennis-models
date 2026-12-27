@@ -66,13 +66,13 @@ let FIELD; export function fieldstone(size = 512) {
 export function clapboard(b, m, L, y0, y1, ops, color, step = 0.46) {
   for (let y = y0 + step; y < y1; y += step) { let u = 0; const cut = ops.map(o => ({ a: o.u - o.w / 2 - 0.4, b: o.u + o.w / 2 + 0.4, lo: (o.t === 'door' ? 0 : o.y) - 0.3, hi: (o.t === 'door' ? 0 : o.y) + o.h + 0.4 })).filter(o => y > o.lo && y < o.hi).sort((p, q) => p.a - q.a); for (const o of [...cut, { a: L, b: L }]) { if (o.a - u > 0.05) b.box('solid', o.a - u, 0.05, 0.07, (u + o.a) / 2, y, 0.27, { m, color, skip: ['-z', '+x', '-x'] }); u = Math.max(u, o.b); } }
 }
-// a clipped hedge along a line, snow on its top
-export function hedge(b, hf, line, w, h, color = '#4d5134', seed = 1) {
+// a clipped hedge along a line, with snow on its top unless `snow` is false
+export function hedge(b, hf, line, w, h, color = '#4d5134', seed = 1, snow = true) {
   const L = []; let run = 0; for (let i = 0; i < line.length; i++) { if (i) run += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); L.push(run); }
   const n = Math.round(run / 1.6), at = (d) => { let i = 1; while (i < L.length - 1 && d > L[i]) i++; const t = (d - L[i - 1]) / (L[i] - L[i - 1]), [ax, az] = line[i - 1], [bx, bz] = line[i], l = L[i] - L[i - 1]; return [ax + (bx - ax) * t, az + (bz - az) * t, -(bz - az) / l, (bx - ax) / l]; };
   const sweep = (from, to, m, grow, lift) => { const P = [], I = []; for (let k = 0; k <= n; k++) { const [x, z, nx, nz] = at(run * k / n), end = Math.min(1, Math.min(k, n - k) * 0.5 + 0.35), y = hf(x, z); for (let j = 0; j <= m; j++) { const a = Math.PI * (from + (to - from) * j / m), c = Math.cos(a), q = Math.sin(a), lump = vnoise(x * 0.55 + c * 2.1 + seed, z * 0.55 + q * 2.3) - 0.5, u = Math.sign(c) * Math.abs(c) ** 0.45 * (w / 2 * (1 + lump * 0.2) + grow) * end, v = Math.abs(q) ** 0.5 * (h * (1 + lump * 0.16) + lift * (0.6 + vnoise(x * 0.3, z * 0.3 + seed) * 0.8)) * (0.75 + 0.25 * end); P.push(x + nx * u, y + v - 0.2, z + nz * u); if (k < n && j < m) { const o = k * (m + 1) + j, e = o + m + 1; I.push(o, o + 1, e, o + 1, e + 1, e); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
-  b.add('solid', sweep(0, 1, 14, 0, 0), null, color); b.add('snow', sweep(0.17, 0.83, 10, 0.02, 0.45), null, '#eef3fa');
+  b.add('solid', sweep(0, 1, 14, 0, 0), null, color); if (snow) b.add('snow', sweep(0.17, 0.83, 10, 0.02, 0.45), null, '#eef3fa');
 }
 
 /* ------------------------------------------------------------ the stands */

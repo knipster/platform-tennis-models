@@ -38,16 +38,19 @@ export function groundFrom({ spots, pads = [], rocks = [], lids = [], flat = 230
 export function cover({ rocks, paths, paved, woods }, [x0, z0, size], n = 2048) {
   const layer = (draw) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter'; g.setTransform(n / size, 0, 0, n / size, -x0 * n / size, -z0 * n / size); draw(g); return g.getImageData(0, 0, n, n).data; };
   const fill = (g, p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); };
-  const a = layer((g) => { for (const r of rocks) fill(g, r.poly, '#f00'); g.lineJoin = g.lineCap = 'round'; for (const p of paths) { g.strokeStyle = p.dark ? '#00f' : '#0f0'; g.lineWidth = p.w; g.beginPath(); p.line.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke(); } for (const p of paved) fill(g, p, '#00f'); }), b = layer((g) => { for (const p of woods) fill(g, p, '#f00'); });
+  const a = layer((g) => { for (const r of rocks) { g.globalCompositeOperation = r.fill ? 'lighten' : 'lighter'; fill(g, r.poly, r.fill || '#f00'); } g.globalCompositeOperation = 'lighter'; g.lineJoin = g.lineCap = 'round'; for (const p of paths) { g.strokeStyle = p.dark ? '#00f' : '#0f0'; g.lineWidth = p.w; g.beginPath(); p.line.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke(); } for (const p of paved) fill(g, p, '#00f'); }), b = layer((g) => { for (const p of woods) fill(g, p, '#f00'); });
   const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { d[i * 4] = a[i * 4]; d[i * 4 + 1] = a[i * 4 + 1]; d[i * 4 + 2] = a[i * 4 + 2]; d[i * 4 + 3] = b[i * 4]; }
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 export const NOISE = /* glsl */`
 float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`;
+// shapes.sand: the `rocks` are bare sand instead, pale where they are filled '#f00' and packed earth where '#800'
+// shapes.snap: moves a corner of the land's grid, so that a shoreline runs along its edges
+export const warp = (s) => Math.sign(s) * (110 * Math.abs(s) + 740 * Math.pow(Math.abs(s), 4)); // the grid is fine in the middle and coarse far out
 export function createLand(hf, shapes, box, res = 250) {
-  const g = new THREE.PlaneGeometry(2, 2, res, res).rotateX(-Math.PI / 2), P = g.attributes.position, w = (s) => Math.sign(s) * (110 * Math.abs(s) + 740 * Math.pow(Math.abs(s), 4));
-  for (let i = 0; i < P.count; i++) { const x = w(P.getX(i)), z = w(P.getZ(i)); P.setXYZ(i, x, hf(x, z), z); } g.computeVertexNormals();
+  const g = new THREE.PlaneGeometry(2, 2, res, res).rotateX(-Math.PI / 2), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { let x = warp(P.getX(i)), z = warp(P.getZ(i)); if (shapes.snap) [x, z] = shapes.snap(x, z, res); P.setXYZ(i, x, hf(x, z), z); } g.computeVertexNormals();
   const u = { uMap: { value: cover(shapes, box) }, uBox: { value: new THREE.Vector3(...box) } };
   const extra = (s) => {
     Object.assign(s.uniforms, u);
@@ -63,14 +66,14 @@ export function createLand(hf, shapes, box, res = 250) {
       grass *= .80 + .4*mix(.5,n3*.5+n4*.5,near);
       vec3 floor_ = mix(vec3(.075,.095,.035), vec3(.15,.115,.06), n2)*(.75+.5*mix(.5,n3,near)); vec3 c = mix(grass, floor_, litter);
       float vein = smoothstep(.10,.0,abs(vn(q*.16+vec2(q.y*.05,0.))-.5))*smoothstep(.35,.6,n1); vec3 stone = mix(vec3(.35,.285,.215), vec3(.53,.445,.345), vn(q*.35+2.))*(.86+.24*n3);
-      stone = mix(stone, vec3(.15,.145,.15), smoothstep(.54,.74,vn(q*.17+vec2(11.,q.x*.06))*.86+n3*.14)*.8); stone *= 1.-.2*vein; stone = mix(stone, grass*.9, smoothstep(.84,.9,n2)*.7); c = mix(c, stone, rock);
+      stone = mix(stone, vec3(.15,.145,.15), smoothstep(.54,.74,vn(q*.17+vec2(11.,q.x*.06))*.86+n3*.14)*.8); stone *= 1.-.2*vein; stone = mix(stone, grass*.9, smoothstep(.84,.9,n2)*.7); ${shapes.sand ? 'rock = smoothstep(.2,.42,c1.r); stone = mix(vec3(.40,.315,.215), vec3(.66,.545,.38), smoothstep(.62,.88,c1.r))*(.84+.2*n2+.12*mix(.5,n4,near));' : ''} c = mix(c, stone, rock);
       vec2 slab = fract(q/5.); float joint = smoothstep(0.,.025,min(min(slab.x,1.-slab.x),min(slab.y,1.-slab.y))); c = mix(c, vec3(.47,.435,.375)*(.88+.2*n3)*mix(1.,mix(.72,1.,joint),near), path);
       c = mix(c, vec3(.115,.112,.125)*(.85+.3*n2)*(.85+.3*mix(.5,n4,near)), tar);
       gRock = rock; gBump = near*(1.-tar)*(1.-path); diffuseColor.rgb = c;`)
       .replace('#include <normal_fragment_maps>', /* glsl */`
       { float e = .12; vec2 q = vWP.xz; float a = vn(q*3.1), bx = vn((q+vec2(e,0.))*3.1)-a, bz = vn((q+vec2(0.,e))*3.1)-a; normal = normalize(normal + (viewMatrix*vec4(-bx,0.,-bz,0.)).xyz*gBump*mix(.7,1.1,gRock)); }`);
   };
-  extra.key = 'land'; const m = new THREE.Mesh(g, lit(new THREE.MeshStandardMaterial({ roughness: 0.95 }), extra)); m.receiveShadow = true; m.frustumCulled = false; m.userData.map = u.uMap.value; return m;
+  extra.key = shapes.sand ? 'landsand' : 'land'; const m = new THREE.Mesh(g, lit(new THREE.MeshStandardMaterial({ roughness: 0.95 }), extra)); m.receiveShadow = true; m.frustumCulled = false; m.userData.map = u.uMap.value; return m;
 }
 
 /* ------------------------------------------------------- dry stone walling */
@@ -113,12 +116,12 @@ let KIT; const kit = () => KIT ||= {
   leaf: lit(new THREE.MeshStandardMaterial({ map: spray(), vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 }), Object.assign((s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }, { key: 'needles' })),
   near: [crown(3, 13, 34, 0.062), crown(8, 11, 36, 0.066), crown(21, 15, 30, 0.060)], far: [crown(5, 8, 15, 0.098), crown(14, 9, 14, 0.096)], trunk: [trunk(2, 6), trunk(7, 5), trunk(9, 6)], bare: trunk(4, 0),
 };
-// list: { x, z, h, w (crown width over height, 1 is a round oak), far, dark }
+// list: { x, z, y (where its foot is, if not on the ground), h, w (crown width over height, 1 is a round oak), far, dark, tint (an [r, g, b] to turn the leaves, for fall) }
 export function createLeafyTrees(hf, list) {
   const K = kit(), G = new THREE.Group(), r = rng(12), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), S = new THREE.Vector3(), V = new THREE.Vector3(), sets = {};
   for (const t of list) { const k = t.far ? 'f' + (r() * 2 | 0) : 'n' + (r() * 3 | 0); (sets[k] ||= []).push({ ...t, a: r() * 7, s: r() }); }
   for (const [k, L] of Object.entries(sets)) { const i = +k[1], far = k[0] === 'f'; for (const [g, m] of [[(far ? K.far : K.near)[i], K.leaf], [far ? K.bare : K.trunk[i], materials().solid]]) {
-    const o = new THREE.InstancedMesh(g, m, L.length); L.forEach((t, j) => { const w = t.h * (t.w ?? 1); o.setMatrixAt(j, M.compose(V.set(t.x, hf(t.x, t.z) - 0.3, t.z), q.setFromAxisAngle(up, t.a), S.set(w, t.h, w))); if (m === K.leaf) o.setColorAt(j, col.setHSL(0.24 + t.s * 0.08, 0.10 + 0.08 * t.s, (t.dark ? 0.25 : 0.36) + t.s * 0.13)); }); o.castShadow = !far; o.frustumCulled = false; G.add(o); } }
+    const o = new THREE.InstancedMesh(g, m, L.length); L.forEach((t, j) => { const w = t.h * (t.w ?? 1); o.setMatrixAt(j, M.compose(V.set(t.x, t.y ?? hf(t.x, t.z) - 0.3, t.z), q.setFromAxisAngle(up, t.a), S.set(w, t.h, w))); if (m === K.leaf) o.setColorAt(j, col.setHSL(0.24 + t.s * 0.08, 0.10 + 0.08 * t.s, (t.dark ? 0.25 : 0.36) + t.s * 0.13)); if (m === K.leaf && t.tint) o.setColorAt(j, col.setRGB(...t.tint).multiplyScalar(0.8 + t.s * 0.4)); }); o.castShadow = !far; o.frustumCulled = false; G.add(o); } }
   return G;
 }
 // low rounded shrubs, in one batch: [x, z, radius, color]

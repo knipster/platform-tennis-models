@@ -8,6 +8,7 @@ import * as P from './props.js';
 import { roxbury } from './roxbury.js';
 import { foxmeadow } from './foxmeadow.js';
 import { tennaqua } from './tennaqua.js';
+import { indiantrail } from './indiantrail.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = DECK_H;
 
@@ -135,6 +136,7 @@ export const SCENES = {
   roxbury: { title: 'Roxbury', kind: 'Real club', blurb: 'Roxbury Swim and Tennis Club in Stamford, CT, modeled from a satellite view', make: () => roxbury(Site) },
   foxmeadow: { title: 'Fox Meadow', kind: 'Real club', blurb: 'Fox Meadow Tennis Club in Scarsdale, NY, in winter, modeled from satellite views', make: () => foxmeadow(Site) },
   tennaqua: { title: 'Tennaqua', kind: 'Real club', blurb: 'Tennaqua Swim and Racquet Club in Deerfield, IL, in winter, modeled from satellite views', make: () => tennaqua(Site) },
+  indiantrail: { title: 'Indian Trail', kind: 'Real club', blurb: 'Indian Trail Club in Franklin Lakes, NJ, in early fall, modeled from satellite views', make: () => indiantrail(Site) },
 };
 /* fly-by of the four courts: camera and look-at points with times in seconds */
 export const FLY = {
