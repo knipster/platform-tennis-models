@@ -21,7 +21,7 @@ const within = (b, x, z) => x > b[0] && z > b[1] && x < b[2] && z < b[3];
 
 /* ------------------------------------------------------------- the ground */
 // spots: heights [x, z, y] the land passes near. pads: { poly, y, soft } made level. rocks: { poly, rise } that stand proud of the grass.
-// lids: rectangles [x, z, half width, half depth, y] the land stays under, easing off a few feet away
+// lids: rectangles [x, z, half width, half depth, y, slope] the land stays under, easing off a few feet away, at a gentle slope unless one is given
 export function groundFrom({ spots, pads = [], rocks = [], lids = [], flat = 230 }) {
   const P = pads.map(p => ({ ...p, box: bounds(p.poly, p.soft) })), R = rocks.map(r => ({ ...r, box: bounds(r.poly, 0) }));
   return (x, z) => {
@@ -30,19 +30,19 @@ export function groundFrom({ spots, pads = [], rocks = [], lids = [], flat = 230
     const far = smooth(Math.hypot(x, z), flat, flat + 260); h += far * ((vnoise(x * 0.006 + 2, z * 0.006 + 7) - 0.3) * 46 + (vnoise(x * 0.02, z * 0.02) - 0.5) * 8);
     for (const r of R) if (within(r.box, x, z)) { const d = -edge(r.poly, x, z); if (d > 0) h += smooth(d, 0, 5) * r.rise * (0.45 + 0.9 * vnoise(x * 0.12 + 3, z * 0.12)) + (vnoise(x * 0.5, z * 0.5) - 0.5) * 0.5 * smooth(d, 0, 2); }
     for (const p of P) if (within(p.box, x, z)) h = lerp(p.y, h, smooth(edge(p.poly, x, z), 0.4, p.soft));
-    for (const l of lids) { const d = Math.hypot(Math.max(Math.abs(x - l[0]) - l[2], 0), Math.max(Math.abs(z - l[1]) - l[3], 0)); if (d < 14) h = Math.min(h, l[4] + Math.max(0, d - 1) * 0.36); }
+    for (const l of lids) { const d = Math.hypot(Math.max(Math.abs(x - l[0]) - l[2], 0), Math.max(Math.abs(z - l[1]) - l[3], 0)); if (d < 14) h = Math.min(h, l[4] + Math.max(0, d - 1) * (l[5] ?? 0.36)); }
     return h;
   };
 }
 // what covers the ground, painted once into a small map: rock, pale path, asphalt, and the leaf litter under trees
-function cover({ rocks, paths, paved, woods }, [x0, z0, size], n = 2048) {
+export function cover({ rocks, paths, paved, woods }, [x0, z0, size], n = 2048) {
   const layer = (draw) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter'; g.setTransform(n / size, 0, 0, n / size, -x0 * n / size, -z0 * n / size); draw(g); return g.getImageData(0, 0, n, n).data; };
   const fill = (g, p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); };
   const a = layer((g) => { for (const r of rocks) fill(g, r.poly, '#f00'); g.lineJoin = g.lineCap = 'round'; for (const p of paths) { g.strokeStyle = p.dark ? '#00f' : '#0f0'; g.lineWidth = p.w; g.beginPath(); p.line.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke(); } for (const p of paved) fill(g, p, '#00f'); }), b = layer((g) => { for (const p of woods) fill(g, p, '#f00'); });
   const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { d[i * 4] = a[i * 4]; d[i * 4 + 1] = a[i * 4 + 1]; d[i * 4 + 2] = a[i * 4 + 2]; d[i * 4 + 3] = b[i * 4]; }
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
-const NOISE = /* glsl */`
+export const NOISE = /* glsl */`
 float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`;
 export function createLand(hf, shapes, box, res = 250) {

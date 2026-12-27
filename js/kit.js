@@ -10,7 +10,7 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 export const TONE = THREE.CustomToneMapping;
 
 export const DECK_H = 3.5;           // deck height above grade (repo: 3 to 4 ft)
-export const MAX_COURTS = 6;
+export const MAX_COURTS = 6;          // courts with lights in one place. Any number can stand unlit
 
 // uniforms shared by every material
 export const U = {
@@ -83,6 +83,7 @@ export const SCHEMES = {
   slate: { name: 'Slate on green', court: '#525a66', sur: '#3f7a58', frame: '#24272a', board: '#a4532a' },
   red: { name: 'Green on red', court: '#2f624a', sur: '#7d4334', frame: '#20241f', board: '#6d3b27' },
   roxbury: { name: 'Roxbury', court: '#566b90', sur: '#4f8374', frame: '#1a1c1e', board: '#8c3a2e', skirt: '#1f4a3c', only: 'roxbury' }, // offered at that club alone
+  foxmeadow: { name: 'Fox Meadow', court: '#4a639c', sur: '#5b9788', frame: '#1c2b25', board: '#33564a', skirt: '#33564a', only: 'foxmeadow' },
 };
 let gritTex;
 export function courtDeckMaterial(scheme, planks = 55) {

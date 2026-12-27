@@ -15,7 +15,7 @@ const zPosts = (door) => { const z = []; for (let i = -5; i <= 5; i++) if (!(doo
 const wireQuad = (b, x, z0, z1, y0, y1, turned) => b.poly('wire', turned ? [[z0, y0, x], [z1, y0, x], [z1, y1, x], [z0, y1, x]] : [[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0]]);
 
 // A long side, built for +x. The other side is the same thing turned half way round.
-function longSide(frame, door, strut) {
+function longSide(frame, door, strut, lights) {
   const b = new Batch(), wires = new Batch(), X = 15 + 0.03 + P / 2, c = { color: frame }, galv = { color: '#9aa09e' };
   for (const z of zPosts(door)) b.box('metal', P, SPEC.wall + 0.9, P, X, (SPEC.wall - 0.9) / 2, z, c);
   if (door) b.box('metal', P, SPEC.wall - SPEC.doorH, P, X, (SPEC.wall + SPEC.doorH) / 2, 0, c);
@@ -35,7 +35,7 @@ function longSide(frame, door, strut) {
     b.box('metal', 0.5, 0.1, SPEC.door, X - 0.05, -0.05, 0, { color: '#8b9190' });                  // threshold
   }
   // light poles stand on the wall line at 12, 30 and 48 ft and lean over the court
-  for (const z of SPEC.lightZ) {
+  if (lights) for (const z of SPEC.lightZ) {
     b.box('metal', P, SPEC.lightY - SPEC.wall, P, X, (SPEC.lightY + SPEC.wall) / 2, z, c);
     b.box('metal', 1.5, 0.2, 0.2, X - 0.75, SPEC.lightY - 0.2, z, c);
     b.box('metal', 1.4, 0.42, 2.3, 13.2, SPEC.lightY - 0.18, z, c); b.box('metal', 1.0, 0.16, 1.7, 13.2, SPEC.lightY + 0.1, z, c);
@@ -132,9 +132,9 @@ function doorLeaf(frame) { // hinge at the origin, leaf runs along +z
   const w = new Batch(); wireQuad(w, -0.06, t, W - t, 1.35, H - 0.05); return { ...b.geometries(), wire: w.geometries().wire };
 }
 
-/* opts: scheme, doors ['+x','-x'], stairs [...], struts [...], number, open (0..1), and on uneven land grade (see base), at (a name for that spot) and deckSides, the sides with decking along them */
+/* opts: scheme, doors ['+x','-x'], stairs [...], struts [...], number, open (0..1), and on uneven land grade (see base), at (a name for that spot) deckSides, the sides with decking along them, and lights: false for a court without any */
 export function createCourt(opts = {}) {
-  const o = { scheme: 'blue', doors: ['+x', '-x'], stairs: [], struts: ['+x', '-x'], number: null, open: 1, hatch: 1, grade: null, at: '', deckSides: [], ...opts };
+  const o = { scheme: 'blue', doors: ['+x', '-x'], stairs: [], struts: ['+x', '-x'], number: null, open: 1, hatch: 1, grade: null, at: '', deckSides: [], lights: true, ...opts };
   const S = SCHEMES[o.scheme], G = new THREE.Group(), mm = materials(), get = (k, f) => cache[k] ||= f();
   const K = o.scheme + S.frame, turn = (g) => { g.rotation.y = Math.PI; return g; };
   const deckMat = courtDeckMaterial(S, SPEC.planks);
@@ -143,7 +143,7 @@ export function createCourt(opts = {}) {
   const doors = [], out = { group: G, doors, deckMat, spec: SPEC, scheme: o.scheme };
   const structure = new THREE.Group(); G.add(structure);
   for (const side of ['+x', '-x']) {
-    const has = o.doors.includes(side), st = o.deckSides.includes(side) ? 'deck' : o.struts.includes(side), sg = new THREE.Group(), g = get(`side${K}${has}${st}`, () => longSide(S.frame, has, st));
+    const has = o.doors.includes(side), st = o.deckSides.includes(side) ? 'deck' : o.struts.includes(side), sg = new THREE.Group(), g = get(`side${K}${has}${st}${o.lights}`, () => longSide(S.frame, has, st, o.lights));
     sg.add(meshes(g.geo)); const w = new THREE.Mesh(g.wire, mm.wire); w.renderOrder = 4; sg.add(w);
     if (has) {
       const leaf = meshes(get('door' + K, () => doorLeaf(S.frame))); leaf.position.set(15.2, 0, -1.72); sg.add(leaf); leaf.userData.max = o.stairs.includes(side) ? 1.5 : 2.85; doors.push(leaf);
@@ -169,7 +169,7 @@ export function createCourt(opts = {}) {
   out.setBoards = (a) => { bays.forEach(([x, z, len, ry], i) => { q.setFromEuler(e1.set(0, ry, a)); boards.setMatrixAt(i, M4.compose(new THREE.Vector3(x, SPEC.board - 0.02, z), q, new THREE.Vector3(1, 1, len / 5.6))); }); boards.instanceMatrix.needsUpdate = true; };
   out.setBoards(0); bays.forEach((_, i) => boards.setColorAt(i, col.set(S.board).multiplyScalar(0.85 + ((i * 37) % 10) / 30))); G.add(boards); out.boards = boards;
   out.setDoors = (t) => { for (const d of doors) d.rotation.y = t * d.userData.max; }; out.setDoors(o.open);
-  out.lamps = []; for (const s of [-1, 1]) for (const z of SPEC.lightZ) out.lamps.push(new THREE.Vector3(s * 13.2, SPEC.lightY - 0.45, z));
+  out.lamps = []; if (o.lights) for (const s of [-1, 1]) for (const z of SPEC.lightZ) out.lamps.push(new THREE.Vector3(s * 13.2, SPEC.lightY - 0.45, z));
   out.setScheme = (k) => { out.scheme = k; const c = SCHEMES[k]; deckMat.userData.u.uC.value.set(c.court); deckMat.userData.u.uS.value.set(c.sur); bays.forEach((_, i) => boards.setColorAt(i, col.set(c.board).multiplyScalar(0.85 + ((i * 37) % 10) / 30))); boards.instanceColor.needsUpdate = true; };
   return out;
 }
