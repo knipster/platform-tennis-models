@@ -5,7 +5,7 @@ import { rng, textPlate } from './textures.js';
 
 const wallFrame = (a, b) => { const d = new THREE.Vector3(b[0] - a[0], 0, b[1] - a[1]), L = d.length(); d.normalize(); const up = new THREE.Vector3(0, 1, 0), out = new THREE.Vector3().crossVectors(d, up); return { m: new THREE.Matrix4().makeBasis(d, up, out).setPosition(a[0], 0, a[1]), L }; };
 
-function windowIn(b, m, u, y0, w, h, cols, rows, trim, T) {
+function windowIn(b, m, u, y0, w, h, cols, rows, trim, T, bare) {
   const o = { m, color: trim }, c = u, cy = y0 + h / 2, s = 0.14;
   b.box('solid', w + 0.7, 0.36, 0.14, c, y0 + h + 0.18, T / 2 + 0.07, o); b.box('solid', w + 0.9, 0.2, 0.34, c, y0 - 0.1, T / 2 + 0.12, o);
   for (const e of [-1, 1]) b.box('solid', 0.34, h, 0.14, c + e * (w / 2 + 0.17), cy, T / 2 + 0.07, o);
@@ -13,7 +13,7 @@ function windowIn(b, m, u, y0, w, h, cols, rows, trim, T) {
   for (let i = 1; i < cols; i++) b.box('solid', 0.07, h, 0.1, c - w / 2 + w * i / cols, cy, 0.05, o);
   for (let i = 1; i < rows; i++) b.box('solid', w, 0.07, 0.1, c, y0 + h * i / rows, 0.05, o);
   b.box('glass', w, h, 0.02, c, cy, 0.02, { m, skip: ['+x', '-x', '+y', '-y', '-z'] });
-  b.box('snow', w + 0.8, 0.16, 0.26, c, y0 + 0.05, T / 2 + 0.16, { m, color: '#eef3fa' });
+  if (!bare) b.box('snow', w + 0.8, 0.16, 0.26, c, y0 + 0.05, T / 2 + 0.16, { m, color: '#eef3fa' });
 }
 function doorIn(b, m, u, w, h, color, trim, T, wide) {
   const o = { m, color: trim }; b.box('solid', w + 0.8, 0.4, 0.16, u, h + 0.2, T / 2 + 0.07, o); for (const e of [-1, 1]) b.box('solid', 0.38, h, 0.16, u + e * (w / 2 + 0.19), h / 2, T / 2 + 0.07, o);
@@ -28,7 +28,7 @@ function doorIn(b, m, u, w, h, color, trim, T, wide) {
 // wall with holes. ops: { t:'win'|'door', u (centre along wall), w, h, y, cols, rows }
 function wall(b, a, c, H, ops, st) {
   const { m, L } = wallFrame(a, c), T = 0.5, list = [...ops].sort((p, q) => p.u - q.u), box = (u0, u1, y0, y1) => u1 - u0 > 0.01 && y1 - y0 > 0.01 && b.box(st.mat, u1 - u0, y1 - y0, T, (u0 + u1) / 2, (y0 + y1) / 2, 0, { m, uvw: 1, color: st.color, flat: 1 });
-  let u = 0; for (const o of list) { const l = o.u - o.w / 2, r = o.u + o.w / 2, y = o.t === 'door' ? 0 : o.y ?? 3; box(u, l, 0, H); box(l, r, 0, y); box(l, r, y + o.h, H); if (o.t === 'door') doorIn(b, m, o.u, o.w, o.h, st.door, st.trim, T, o.wide); else windowIn(b, m, o.u, y, o.w, o.h, o.cols || 3, o.rows || 3, st.trim, T); u = r; } box(u, L, 0, H);
+  let u = 0; for (const o of list) { const l = o.u - o.w / 2, r = o.u + o.w / 2, y = o.t === 'door' ? 0 : o.y ?? 3; box(u, l, 0, H); box(l, r, 0, y); box(l, r, y + o.h, H); if (o.t === 'door') doorIn(b, m, o.u, o.w, o.h, st.door, st.trim, T, o.wide); else windowIn(b, m, o.u, y, o.w, o.h, o.cols || 3, o.rows || 3, st.trim, T, st.bare); u = r; } box(u, L, 0, H);
   return m;
 }
 function snowSlab(b, w, l, thick, m, seed, grain = 1.1) {
@@ -37,7 +37,7 @@ function snowSlab(b, w, l, thick, m, seed, grain = 1.1) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; ix.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); b.add('snow', g, m, '#eef3fa');
 }
-export { snowSlab };
+export { snowSlab, wall, lantern, furnish, holes };
 function roofSlab(b, w, l, pos, rx, o) { // slab w along x, l down the slope
   const m = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(1, 1, 1));
   b.box(o.mat || 'shingle', w, 0.34, l, 0, 0, 0, { m, color: o.color }); for (const e of [-1, 1]) { b.box('solid', 0.14, 0.62, l + 0.1, e * (w / 2 + 0.04), -0.08, 0, { m, color: o.trim }); b.box('solid', w + 0.2, 0.5, 0.14, 0, -0.06, e * (l / 2 + 0.05), { m, color: o.trim }); }

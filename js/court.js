@@ -41,7 +41,8 @@ function longSide(frame, door, strut) {
     b.box('metal', 1.4, 0.42, 2.3, 13.2, SPEC.lightY - 0.18, z, c); b.box('metal', 1.0, 0.16, 1.7, 13.2, SPEC.lightY + 0.1, z, c);
     b.box('lamp', 1.15, 0.05, 2.0, 13.2, SPEC.lightY - 0.41, z);
   }
-  if (strut) for (const z of [-18, 18]) {
+  if (strut === 'deck') for (const z of [-18, 18]) b.bar('metal', [X + 0.12, 7, z], [X + 1.5, 0.05, z], 0.2, 0.2, c); // where decking runs along the side, short braces stand on it
+  else if (strut) for (const z of [-18, 18]) {
     const Z = z; b.bar('metal', [X + 0.12, 8, Z], [X + 3.5, -1, Z], 0.24, 0.24, c); b.bar('metal', [X, -1, Z], [X + 3.6, -1, Z], 0.24, 0.24, c);
     b.box('metal', 0.3, 2.5, 0.3, X + 3.45, -2.2, Z, c); b.box('metal', 0.5, 0.5, 0.06, X + 0.2, 7.9, Z + 0.15, c);
   }
@@ -72,10 +73,17 @@ function netParts() {
   b.box('solid', 1 / 6, SPEC.netMid + 0.02, 0.07, 0, SPEC.netMid / 2, 0, white); b.box('metal', 0.3, 0.03, 0.2, 0, 0.015, 0, { color: '#9aa09e' });
   return b.geometries();
 }
-function base(frame, hatchEnd) {
+// grade(x, z) is the ground below the deck on uneven land, as a height under the deck surface. Without it the land is level.
+function base(frame, hatchEnd, grade, board) {
   const b = new Batch(), sk = new Batch(), c = { color: frame }, green = { color: '#2d4238' }, rib = { color: '#263a31' };
   // rim channel round the deck
   for (const s of [-1, 1]) { b.box('metal', 0.3, 0.75, 60.6, s * 15.15, -0.42, 0, c); b.box('metal', 30, 0.75, 0.3, 0, -0.42, s * 30.15, c); }
+  if (grade) { // skirting that follows the slope
+    const green = { color: board || '#24503f', flat: 1 }, L = 0.98, run = (a, c, put) => { for (let t = a + 0.5; t < c; t++) put(t); };
+    const slat = (x, z, across) => { const bot = Math.min(grade(x, z), -1) - 0.5, h = -0.78 - bot; sk.box('wood', across ? L : 0.1, h, across ? 0.1 : L, x, -0.78 - h / 2, z, green); };
+    for (const s of [-1, 1]) { run(-30, 30, z => slat(s * 15.08, z)); run(-15, 15, x => slat(x, s * 30.08, true)); }
+    return { rim: b.geometries(), skirt: sk.geometries() };
+  }
   const h = DECK_H - 0.75, y = -0.78 - h / 2;
   for (const s of [-1, 1]) {
     sk.box('solid', 0.08, h, 60.2, s * 15.06, y, 0, green); sk.box('solid', 30, h, 0.08, 0, y, s * 30.06, green);
@@ -88,11 +96,12 @@ function base(frame, hatchEnd) {
   return { rim: b.geometries(), skirt: sk.geometries() };
 }
 // what holds it up: 21 concrete piers, cross beams, 3-rib planks and the heaters
-function under() {
+function under(grade) {
+  const foot = grade ? (x, z) => Math.min(grade(x, z), -2) - 0.6 : () => -DECK_H - 0.6;
   const b = new Batch(), al = { color: '#a9b0ae' }, steel = { color: '#6d7573' };
   for (let j = 0; j < 7; j++) {
     const z = -28.5 + j * 9.5;
-    for (const x of [-13, 0, 13]) { b.rod('solid', [x, -DECK_H - 0.6, z], [x, -1.35, z], 0.6, { color: '#a7a59d', seg: 18 }); b.box('metal', 1, 0.08, 1, x, -1.31, z, steel); }
+    for (const x of [-13, 0, 13]) { b.rod('solid', [x, foot(x, z), z], [x, -1.35, z], 0.6, { color: '#a7a59d', seg: 18 }); b.box('metal', 1, 0.08, 1, x, -1.31, z, steel); }
     b.box('metal', 0.55, 0.07, 0.55, 0, -0.45, z, steel); b.box('metal', 29.6, 0.07, 0.5, 0, -0.5, z, steel); b.box('metal', 29.6, 0.07, 0.5, 0, -1.24, z, steel); b.box('metal', 29.6, 0.7, 0.07, 0, -0.87, z, steel);
   }
   for (let i = 0; i < 55; i++) for (const s of [-0.21, 0, 0.21]) b.box('metal', 0.045, 0.34, 59.7, -15 + (i + 0.5) * 30 / 55 + s, -0.29, 0, { ...al, skip: ['+y'] });
@@ -123,9 +132,9 @@ function doorLeaf(frame) { // hinge at the origin, leaf runs along +z
   const w = new Batch(); wireQuad(w, -0.06, t, W - t, 1.35, H - 0.05); return { ...b.geometries(), wire: w.geometries().wire };
 }
 
-/* opts: scheme, doors ['+x','-x'], stairs [...], struts [...], number, open (0..1) */
+/* opts: scheme, doors ['+x','-x'], stairs [...], struts [...], number, open (0..1), and on uneven land grade (see base), at (a name for that spot) and deckSides, the sides with decking along them */
 export function createCourt(opts = {}) {
-  const o = { scheme: 'blue', doors: ['+x', '-x'], stairs: [], struts: ['+x', '-x'], number: null, open: 1, hatch: 1, ...opts };
+  const o = { scheme: 'blue', doors: ['+x', '-x'], stairs: [], struts: ['+x', '-x'], number: null, open: 1, hatch: 1, grade: null, at: '', deckSides: [], ...opts };
   const S = SCHEMES[o.scheme], G = new THREE.Group(), mm = materials(), get = (k, f) => cache[k] ||= f();
   const K = o.scheme + S.frame, turn = (g) => { g.rotation.y = Math.PI; return g; };
   const deckMat = courtDeckMaterial(S, SPEC.planks);
@@ -134,7 +143,7 @@ export function createCourt(opts = {}) {
   const doors = [], out = { group: G, doors, deckMat, spec: SPEC, scheme: o.scheme };
   const structure = new THREE.Group(); G.add(structure);
   for (const side of ['+x', '-x']) {
-    const has = o.doors.includes(side), st = o.struts.includes(side), sg = new THREE.Group(), g = get(`side${K}${has}${st}`, () => longSide(S.frame, has, st));
+    const has = o.doors.includes(side), st = o.deckSides.includes(side) ? 'deck' : o.struts.includes(side), sg = new THREE.Group(), g = get(`side${K}${has}${st}`, () => longSide(S.frame, has, st));
     sg.add(meshes(g.geo)); const w = new THREE.Mesh(g.wire, mm.wire); w.renderOrder = 4; sg.add(w);
     if (has) {
       const leaf = meshes(get('door' + K, () => doorLeaf(S.frame))); leaf.position.set(15.2, 0, -1.72); sg.add(leaf); leaf.userData.max = o.stairs.includes(side) ? 1.5 : 2.85; doors.push(leaf);
@@ -146,9 +155,9 @@ export function createCourt(opts = {}) {
   const e = get('end' + K, () => endWall(S.frame));
   for (const s of [0, 1]) { const g = meshes(e.geo), w = new THREE.Mesh(e.wire, mm.wire); w.renderOrder = 4; g.add(w); structure.add(s ? turn(g) : g); }
   G.add(meshes(get('net', netParts)));
-  const bs = get('base' + K + o.hatch, () => base(S.frame, o.hatch)); G.add(meshes(bs.rim)); out.skirt = meshes(bs.skirt); G.add(out.skirt);
+  const bs = get('base' + K + o.hatch + o.at, () => base(S.frame, o.hatch, o.grade, S.skirt)); G.add(meshes(bs.rim)); out.skirt = meshes(bs.skirt); G.add(out.skirt);
   // take the skirting off to see what holds the deck up, which is built the first time it is wanted
-  out.setSkirt = (on) => { out.skirt.visible = on; if (!on && !out.under) { out.under = meshes(get('under', under), { cast: false }); G.add(out.under); } if (out.under) out.under.visible = !on; };
+  out.setSkirt = (on) => { out.skirt.visible = on; if (!on && !out.under) { out.under = meshes(get('under' + o.at, () => under(o.grade)), { cast: false }); G.add(out.under); } if (out.under) out.under.visible = !on; };
 
   // snowboards, hinged at the top
   const bays = [], add = (x, z, len, ry) => bays.push([x, z, len, ry]);

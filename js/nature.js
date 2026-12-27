@@ -23,7 +23,7 @@ const ca = new THREE.Color(), cb = new THREE.Color();
 
 export class Sky {
   constructor(scene, renderer, { shadow = 2048, reach = 70 } = {}) {
-    this.scene = scene; this.r = renderer; this.t = -1;
+    this.scene = scene; this.r = renderer; this.t = -1; this.bounce = null; this.bearing = null; // a place without snow tints the light off the ground, and a real one can say where its sun goes down
     this.u = { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, cloud: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, sunVis: { value: 1 }, stars: { value: 0 }, uTime: U.uTime, moon: { value: 0 } };
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({
       uniforms: this.u, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: true,
@@ -51,10 +51,10 @@ export class Sky {
     t = Math.min(1, Math.max(0, t)); this.t = t; let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
     const a = KEYS[i], b = KEYS[i + 1], k = Math.min(1, (t - a.t) / (b.t - a.t)), L = (p) => a[p] + (b[p] - a[p]) * k, C = (p, out) => out.copy(ca.set(a[p]).lerp(cb.set(b[p]), k));
     const moon = i === KEYS.length - 2 ? k : 0, el = i === KEYS.length - 2 ? (k > 0.35 ? 38 : a.sun) : L('sun'), az = i === KEYS.length - 2 ? (k > 0.35 ? -40 : a.az) : L('az');
-    const E = el * Math.PI / 180, A = az * Math.PI / 180, dir = this.u.sunDir.value.set(Math.sin(A) * Math.cos(E), Math.sin(E), Math.cos(A) * Math.cos(E));
+    const E = el * Math.PI / 180, A = (this.bearing && !moon ? this.bearing(az) : az) * Math.PI / 180, dir = this.u.sunDir.value.set(Math.sin(A) * Math.cos(E), Math.sin(E), Math.cos(A) * Math.cos(E));
     C('zen', this.u.zen.value); C('hor', this.u.hor.value); C('glow', this.u.glow.value); C('cloud', this.u.cloud.value); this.u.stars.value = L('stars'); this.u.moon.value = moon > 0.35 ? (moon - 0.35) / 0.65 : 0; this.u.sunVis.value = THREE.MathUtils.smoothstep(el, -2, 2);
     C('sunC', this.sun.color); this.sun.intensity = moon > 0.35 ? (moon - 0.35) / 0.65 * 0.55 : L('sunI') * (i === KEYS.length - 2 ? 0 : 1); this.dir = dir; this.aim(this.sun.target.position);
-    C('hemS', this.hemi.color); C('hemG', this.hemi.groundColor); this.hemi.intensity = L('hemI') * 1.25; this.scene.fog.color.copy(this.u.hor.value).lerp(this.u.zen.value, 0.12);
+    C('hemS', this.hemi.color); C('hemG', this.hemi.groundColor); if (this.bounce) this.hemi.groundColor.multiply(this.bounce); this.hemi.intensity = L('hemI') * 1.25; this.scene.fog.color.copy(this.u.hor.value).lerp(this.u.zen.value, 0.12);
     U.uLamp.value = L('lamp'); U.uWin.value = L('win') * 0.9; U.uFireI.value = fireOn ? 0.35 + 0.65 * L('win') : 0; this.r.toneMappingExposure = L('exp') * 1.5;
     if (Math.abs(t - this.envT) > this.envStep || (t !== this.envT && (t === 0 || t === 1))) { this.envT = t; this.envDome.material.uniforms.gnd.value.copy(this.hemi.groundColor).multiplyScalar(0.55); const n = this.pm.fromScene(this.envScene, 0.02); this.scene.environment = n.texture; this.env?.dispose(); this.env = n; this.scene.environmentIntensity = 0.45; }
     this.onset?.(L('win'), L('lamp'));
