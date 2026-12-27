@@ -9,17 +9,20 @@ import { roxbury } from './roxbury.js';
 import { foxmeadow } from './foxmeadow.js';
 import { tennaqua } from './tennaqua.js';
 import { indiantrail } from './indiantrail.js';
+import { braeburn } from './braeburn.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = DECK_H;
 
 export class Site {
   constructor() { this.root = new THREE.Group(); this.courts = []; this.lampPts = []; this.warmPts = []; this.b = new Batch(); this.solids = []; this.paths = []; this.floors = []; this.ramps = []; this.walls = []; this.smokes = []; U.uCourts.value.forEach(v => v.set(0, 0, 0, 0)); U.uHut.value.set(0, 0, 0, 0); U.uFire.value.set(0, -999, 0); }
+  // turn: lengthwise along x, its own +x side towards -z. rise: feet above the usual deck height, or below it
   court(x, z, o = {}) {
-    const c = createCourt(o), i = this.courts.length; c.group.position.set(x, H, z); this.root.add(c.group); this.courts.push(c); c.x = x; c.z = z; const lit = this.courts.filter(q => q.lamps.length).length; if (c.lamps.length && lit <= MAX_COURTS) U.uCourts.value[lit - 1].set(x, z, 0, 1);
-    c.lamps.forEach(p => this.lampPts.push(p.clone().add(c.group.position))); this.solids.push([x, z, 15.3, 30.3]); this.floors.push([x - 15.4, z - 30.4, x + 15.4, z + 30.4, H]);
+    const c = createCourt(o), y = H + (o.rise || 0), T = !!o.turn, at = (u, v) => T ? [x + v, z - u] : [x + u, z + v], seg = (a, b, p, q) => this.walls.push([...at(a, b), ...at(p, q)]), hw = T ? 30.3 : 15.3, hd = T ? 15.3 : 30.3;
+    c.group.position.set(x, y, z); if (T) c.group.rotation.y = Math.PI / 2; this.root.add(c.group); c.group.updateMatrixWorld(true); this.courts.push(c); Object.assign(c, { x, z, y, turn: T }); const lit = this.courts.filter(q => q.lamps.length).length; if (c.lamps.length && lit <= MAX_COURTS) U.uCourts.value[lit - 1].set(x, z, T ? 1 : 0, 100 + y - H);
+    c.lamps.forEach(p => this.lampPts.push(c.group.localToWorld(p.clone()))); this.solids.push([x, z, hw, hd]); this.floors.push([x - hw - 0.1, z - hd - 0.1, x + hw + 0.1, z + hd + 0.1, y]);
     // walls for walking: screens with a gap at each door, and the net
-    for (const s of [-1, 1]) { this.walls.push([x - 15.2, z + s * 30.2, x + 15.2, z + s * 30.2]); const X = x + s * 15.2; if ((o.doors || ['+x', '-x']).includes(s > 0 ? '+x' : '-x')) this.walls.push([X, z - 30.2, X, z - 1.8], [X, z + 1.8, X, z + 30.2]); else this.walls.push([X, z - 30.2, X, z + 30.2]); }
-    this.walls.push([x - 11.5, z, x + 11.5, z]);
+    for (const s of [-1, 1]) { seg(-15.2, s * 30.2, 15.2, s * 30.2); const X = s * 15.2; if ((o.doors || ['+x', '-x']).includes(s > 0 ? '+x' : '-x')) { seg(X, -30.2, X, -1.8); seg(X, 1.8, X, 30.2); } else seg(X, -30.2, X, 30.2); }
+    seg(-11.5, 0, 11.5, 0);
     for (const s of o.stairs || []) { const e = s === '+x' ? 1 : -1; this.ramps.push([x + e * 15.3, z - 1.8, x + e * 19.9, z + 1.8, 'x', H, 0]); for (const k of [-1.9, 1.9]) this.walls.push([x + e * 15.3, z + k, x + e * 19.7, z + k]); }
     return c;
   }
@@ -137,6 +140,7 @@ export const SCENES = {
   foxmeadow: { title: 'Fox Meadow', kind: 'Real club', blurb: 'Fox Meadow Tennis Club in Scarsdale, NY, in winter, modeled from satellite views', make: () => foxmeadow(Site) },
   tennaqua: { title: 'Tennaqua', kind: 'Real club', blurb: 'Tennaqua Swim and Racquet Club in Deerfield, IL, in winter, modeled from satellite views', make: () => tennaqua(Site) },
   indiantrail: { title: 'Indian Trail', kind: 'Real club', blurb: 'Indian Trail Club in Franklin Lakes, NJ, in early fall, modeled from satellite views', make: () => indiantrail(Site) },
+  braeburn: { title: 'Brae Burn', kind: 'Real club', blurb: 'Brae Burn Country Club in West Newton, MA, modeled from satellite views', make: () => braeburn(Site) },
 };
 /* fly-by of the four courts: camera and look-at points with times in seconds */
 export const FLY = {

@@ -20,6 +20,7 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 | `#foxmeadow` | A real club: Fox Meadow Tennis Club in Scarsdale, NY, with nine paddle courts and wooden stands beside court 1 |
 | `#tennaqua` | A real club: Tennaqua Swim and Racquet Club in Deerfield, IL, with six paddle courts round a lodge, under snow |
 | `#indiantrail` | A real club: Indian Trail Club in Franklin Lakes, NJ, with ten paddle courts between a clubhouse, a lake and its docks |
+| `#braeburn` | A real club: Brae Burn Country Club in West Newton, MA, with five paddle courts round a warming hut, one set crosswise and one 4 ft lower |
 | `#fly-by` | The fly-by of the four-court club |
 | `#point` | Four players play a ten-shot point, with seven cameras, slow motion and the ball's flight |
 
@@ -60,6 +61,10 @@ Indian Trail is laid out from a straight-down satellite view and two slanted one
 
 ![Indian Trail from the air](previews/indian-trail.jpg)
 
+Brae Burn is laid out from four satellite views solved together, with details from photos. [docs/BRAE_BURN.md](docs/BRAE_BURN.md) says what is measured, what is read from pictures and what is a guess. The project isn't connected with the club.
+
+![Brae Burn from the air](previews/brae-burn.jpg)
+
 ## The point
 
 The players are generic figures, not real people, and the point was composed for this project, not taken from a match. Its ball follows gravity, air drag and bounces off the deck and screens. The serve and the play off the screens were checked against the APTA rules in December 2026.
@@ -79,6 +84,7 @@ PaddleClip and CharitiesClip were measured from video. The ball and the players'
 - `site/js/foxmeadow.js` is the plan of Fox Meadow in feet and its clubhouse. `winter.js` makes what a snowy real place needs: plowed parking, fieldstone, clapboard, hedges, wooden stands and the people in them
 - `site/js/tennaqua.js` is the plan of Tennaqua in feet, its lodge, pools, playground and highway wall
 - `site/js/indiantrail.js` is the plan of Indian Trail in feet and its clubhouse. `clubparts.js` makes parts for any real club: lakes, docks, boats, cars, terrace furniture, stairs, roofs, windows, hedges and evergreens
+- `site/js/braeburn.js` is the plan of Brae Burn in feet, its hut, shed, pool house and golf holes. `Site.court()` in `scenes.js` takes `turn` for a court set crosswise and `rise` for one higher or lower than the rest
 - `site/js/kit.js` holds the materials and lighting, and `textures.js` makes every texture in code
 - `site/lib/` is three.js 0.187.0, under its own MIT licence
 - `tools/clubtest.mjs` plays ten minutes on six courts and checks the shuffle and the walks between points

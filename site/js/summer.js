@@ -45,22 +45,30 @@ export function cover({ rocks, paths, paved, woods }, [x0, z0, size], n = 2048) 
 export const NOISE = /* glsl */`
 float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`;
+// a golf course beside the club, on a map of its own that can reach further: { box: [x0, z0, size], rough, fairways, greens, sand }, each a list of polygons with rounded corners
+function golfMap({ box: [x0, z0, size], rough = [], fairways = [], greens = [], sand = [] }, n = 1536) {
+  const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), k = n / size, draw = (list) => { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.setTransform(k, 0, 0, k, -x0 * k, -z0 * k); g.fillStyle = '#fff'; for (const p of list) { const m = (i) => { const a = p[i % p.length], b = p[(i + 1) % p.length]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }; g.beginPath(); g.moveTo(...m(0)); for (let i = 1; i <= p.length; i++) g.quadraticCurveTo(...p[i % p.length], ...m(i)); g.closePath(); g.fill(); } return g.getImageData(0, 0, n, n).data; };
+  const d = new Uint8Array(n * n * 4); [fairways, greens, sand, rough].forEach((l, j) => { const a = draw(l); for (let i = 0; i < n * n; i++) d[i * 4 + j] = a[i * 4]; });
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
 // shapes.sand: the `rocks` are bare sand instead, pale where they are filled '#f00' and packed earth where '#800'
 // shapes.snap: moves a corner of the land's grid, so that a shoreline runs along its edges
+// shapes.golf: a golf course (above). shapes.tar: the color of the paving, as a GLSL vec3
 export const warp = (s) => Math.sign(s) * (110 * Math.abs(s) + 740 * Math.pow(Math.abs(s), 4)); // the grid is fine in the middle and coarse far out
 export function createLand(hf, shapes, box, res = 250) {
+  const golf = shapes.golf, tarC = shapes.tar || 'vec3(.115,.112,.125)';
   const g = new THREE.PlaneGeometry(2, 2, res, res).rotateX(-Math.PI / 2), P = g.attributes.position;
   for (let i = 0; i < P.count; i++) { let x = warp(P.getX(i)), z = warp(P.getZ(i)); if (shapes.snap) [x, z] = shapes.snap(x, z, res); P.setXYZ(i, x, hf(x, z), z); } g.computeVertexNormals();
-  const u = { uMap: { value: cover(shapes, box) }, uBox: { value: new THREE.Vector3(...box) } };
+  const u = { uMap: { value: cover(shapes, box) }, uBox: { value: new THREE.Vector3(...box) } }; if (golf) Object.assign(u, { uGolf: { value: golfMap(golf) }, uGBox: { value: new THREE.Vector3(...golf.box) } });
   const extra = (s) => {
     Object.assign(s.uniforms, u);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uMap; uniform vec3 uBox; float gRock, gBump; ${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uMap; uniform vec3 uBox; float gRock, gBump; ${golf ? 'uniform sampler2D uGolf; uniform vec3 uGBox;' : ''} ${NOISE}`)
       .replace('#include <map_fragment>', /* glsl */`
       vec2 q = vWP.xz; float dist = length(vViewPosition), near = smoothstep(150.,25.,dist);
       vec2 rough = vec2(vn(q*.55)+vn(q*1.7)*.5, vn(q*.55+31.)+vn(q*1.7+31.)*.5) - .75; vec2 at = (q-uBox.xy)/uBox.z;
       vec4 c0 = texture2D(uMap, at, -1.5), c1 = texture2D(uMap, at + rough*2.4/uBox.z); bool off = any(lessThan(at,vec2(0.))) || any(greaterThan(at,vec2(1.)));
       if(off){ c0 = vec4(0.); c1 = vec4(0.,0.,0.,1.); }
-      float rock = smoothstep(.35,.6,c1.r), path = smoothstep(.35,.65,c0.g), tar = smoothstep(.35,.65,c0.b), litter = smoothstep(.15,.85,texture2D(uMap, at + rough*9./uBox.z).a); if(off) litter = 1.;
+      float rock = smoothstep(.35,.6,c1.r), path = smoothstep(.35,.65,c0.g), tar = smoothstep(.35,.65,c0.b), litter = smoothstep(.15,.85,texture2D(uMap, at + rough*9./uBox.z).a); if(off) litter = 1.;${golf ? '\n      vec4 gf = texture2D(uGolf, (q+rough*.8-uGBox.xy)/uGBox.z); litter *= 1.-smoothstep(.3,.7,gf.a);' : ''}
       float n1 = vn(q*.045), n2 = vn(q*.22+7.), n3 = vn(q*2.3), n4 = vn(q*9.);
       vec3 grass = mix(vec3(.075,.125,.032), vec3(.135,.19,.055), n2*.65+n1*.35); grass = mix(grass, vec3(.21,.19,.09), smoothstep(.66,.9,n1*.55+vn(q*.13+3.)*.45)*.5);
       grass *= .80 + .4*mix(.5,n3*.5+n4*.5,near);
@@ -68,12 +76,13 @@ export function createLand(hf, shapes, box, res = 250) {
       float vein = smoothstep(.10,.0,abs(vn(q*.16+vec2(q.y*.05,0.))-.5))*smoothstep(.35,.6,n1); vec3 stone = mix(vec3(.35,.285,.215), vec3(.53,.445,.345), vn(q*.35+2.))*(.86+.24*n3);
       stone = mix(stone, vec3(.15,.145,.15), smoothstep(.54,.74,vn(q*.17+vec2(11.,q.x*.06))*.86+n3*.14)*.8); stone *= 1.-.2*vein; stone = mix(stone, grass*.9, smoothstep(.84,.9,n2)*.7); ${shapes.sand ? 'rock = smoothstep(.2,.42,c1.r); stone = mix(vec3(.40,.315,.215), vec3(.66,.545,.38), smoothstep(.62,.88,c1.r))*(.84+.2*n2+.12*mix(.5,n4,near));' : ''} c = mix(c, stone, rock);
       vec2 slab = fract(q/5.); float joint = smoothstep(0.,.025,min(min(slab.x,1.-slab.x),min(slab.y,1.-slab.y))); c = mix(c, vec3(.47,.435,.375)*(.88+.2*n3)*mix(1.,mix(.72,1.,joint),near), path);
-      c = mix(c, vec3(.115,.112,.125)*(.85+.3*n2)*(.85+.3*mix(.5,n4,near)), tar);
+      c = mix(c, ${tarC}*(.85+.3*n2)*(.85+.3*mix(.5,n4,near)), tar);${golf ? `
+      float mow = smoothstep(-.12,.12,sin(q.x*.21+q.y*.09)); c = mix(c, mix(vec3(.135,.215,.062),vec3(.165,.25,.078),mow)*(.9+.2*n2), smoothstep(.35,.65,gf.r)); c = mix(c, vec3(.17,.29,.11)*(.95+.1*n2), smoothstep(.35,.65,gf.g)); c = mix(c, vec3(.62,.53,.39)*(.9+.16*n3), smoothstep(.4,.6,gf.b));` : ''}
       gRock = rock; gBump = near*(1.-tar)*(1.-path); diffuseColor.rgb = c;`)
       .replace('#include <normal_fragment_maps>', /* glsl */`
       { float e = .12; vec2 q = vWP.xz; float a = vn(q*3.1), bx = vn((q+vec2(e,0.))*3.1)-a, bz = vn((q+vec2(0.,e))*3.1)-a; normal = normalize(normal + (viewMatrix*vec4(-bx,0.,-bz,0.)).xyz*gBump*mix(.7,1.1,gRock)); }`);
   };
-  extra.key = shapes.sand ? 'landsand' : 'land'; const m = new THREE.Mesh(g, lit(new THREE.MeshStandardMaterial({ roughness: 0.95 }), extra)); m.receiveShadow = true; m.frustumCulled = false; m.userData.map = u.uMap.value; return m;
+  extra.key = (shapes.sand ? 'landsand' : 'land') + (golf ? 'golf' : '') + (shapes.tar || ''); const m = new THREE.Mesh(g, lit(new THREE.MeshStandardMaterial({ roughness: 0.95 }), extra)); m.receiveShadow = true; m.frustumCulled = false; m.userData.map = u.uMap.value; if (golf) m.userData.golf = u.uGolf.value; return m;
 }
 
 /* ------------------------------------------------------- dry stone walling */
