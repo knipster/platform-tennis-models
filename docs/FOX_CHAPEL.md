@@ -15,7 +15,7 @@ In `site/js/foxchapel.js` x runs across the tennis courts and z along them, in f
 | Place, angle and height of the five paddle courts | Height of the lane, the parking and the pool | Blue courts, green surrounds, black frames, six lights a court | The numbers of all eight courts |
 | Place of the nine tennis courts and outline of their fences | Outline, eaves and ridge of the hut | The hut's gable, siding, band of windows and patio behind clear curtains | Which sides the doors are on, and most of the steps |
 | | The red-brown decking and the viewing platform | Wooden rails, bath house, snack hut, terrace, brick plaza and hedge | Inside of the hut, and its back |
-| | Pool, playground, clubhouse roof, paths, lots and roads | Rows of parked cars | Walls and heights of the clubhouse, of which only the roof was seen |
+| | Pool, playground, clubhouse roof, paths, lots and roads | Rows of parked cars | Walls and heights of the clubhouse, of which only the roof was seen, and the depth and posts of its upper deck |
 | | | | The hills and single trees, with the height and shape of the grassy hill beside the temporary courts |
 | | | | **Everything temporary:** places of the three courts, their platform and steps, the tents, bar, tables and food trucks |
 
@@ -43,6 +43,10 @@ There are none to see: people stand on the hill south of the temporary courts in
 ## The season
 
 The Nationals are played in March: [March 17 to 20 in 2005](https://platformtennishalloffame.org/event/2005-national-championships/) at this club, and early March in later years. So the trees are bare, the lawns are still tan, the tennis nets are down and the pools are covered. There is no snow, to let the brick paths and the tennis courts show.
+
+## The clubhouse deck
+
+The upper floor has a deck along the whole side facing the pool, under the roof, and round the corner along the end facing the tennis courts, with stairs down from the middle of that end. Where it runs is from a sketch made for this project. How deep it is and what it looks like is a guess. `node tools/walktest.mjs foxchapelDeck` walks up the stairs and along all of it.
 
 ## Changing it
 
