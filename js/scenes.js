@@ -144,7 +144,7 @@ export const SCENES = {
   tennaqua: { title: 'Tennaqua', kind: 'Real club', note: 'Deerfield, IL', blurb: 'Tennaqua Swim and Racquet Club in Deerfield, IL, in winter, modeled from satellite views', make: () => tennaqua(Site) },
   indiantrail: { title: 'Indian Trail', kind: 'Real club', note: 'Franklin Lakes, NJ', blurb: 'Indian Trail Club in Franklin Lakes, NJ, in early fall, modeled from satellite views', make: () => indiantrail(Site) },
   braeburn: { title: 'Brae Burn', kind: 'Real club', note: 'West Newton, MA', blurb: 'Brae Burn Country Club in West Newton, MA, modeled from satellite views', make: () => braeburn(Site) },
-  foxchapel: { title: 'Fox Chapel', kind: 'Real club', note: 'Pittsburgh, PA', blurb: 'Fox Chapel Racquet Club in Pittsburgh, PA (Nationals setup). The temporary courts, bleachers and tents are an unofficial guess', make: () => foxchapel(Site) },
+  foxchapel: { title: 'Fox Chapel', kind: 'Real club', note: 'Pittsburgh, PA', blurb: 'Fox Chapel Racquet Club in Pittsburgh, PA (Nationals setup). The temporary facilities are an unofficial guess', make: () => foxchapel(Site) },
 };
 /* fly-by of the four courts: camera and look-at points with times in seconds */
 export const FLY = {
