@@ -1,14 +1,15 @@
-// The six places. Each returns what the viewer needs: objects, cameras, walk limits.
+// The places. Each returns what the viewer needs: objects, cameras, walk limits.
 import * as THREE from 'three';
 import { Batch, meshes, U, DECK_H, MAX_COURTS } from './kit.js';
 import { createCourt, SPEC } from './court.js';
 import { createCottage, createPavilion } from './hut.js';
 import * as N from './nature.js';
 import * as P from './props.js';
+import { roxbury } from './roxbury.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = DECK_H;
 
-class Site {
+export class Site {
   constructor() { this.root = new THREE.Group(); this.courts = []; this.lampPts = []; this.warmPts = []; this.b = new Batch(); this.solids = []; this.paths = []; this.floors = []; this.ramps = []; this.walls = []; this.smokes = []; U.uCourts.value.forEach(v => v.set(0, 0, 0, 0)); U.uHut.value.set(0, 0, 0, 0); U.uFire.value.set(0, -999, 0); }
   court(x, z, o = {}) {
     const c = createCourt(o), i = this.courts.length; c.group.position.set(x, H, z); this.root.add(c.group); this.courts.push(c); c.x = x; c.z = z; if (i < MAX_COURTS) U.uCourts.value[i].set(x, z, 0, 1);
@@ -129,6 +130,7 @@ export const SCENES = {
   pair: { title: 'Two courts', kind: 'Scene', blurb: 'A small club with a cottage at the end of the walk', make: pair },
   four: { title: 'Four courts', kind: 'Scene', blurb: 'Hut, decking and firepit in the middle', make: four },
   six: { title: 'Six courts', kind: 'Scene', blurb: 'Two rows joined by raised walkways', make: six },
+  roxbury: { title: 'Roxbury', kind: 'Real club', blurb: 'Roxbury Swim and Tennis Club in Stamford, CT, modeled from a satellite view', make: () => roxbury(Site) },
 };
 /* fly-by of the four courts: camera and look-at points with times in seconds */
 export const FLY = {
