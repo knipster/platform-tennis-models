@@ -35,10 +35,10 @@ export function groundFrom({ spots, pads = [], rocks = [], lids = [], flat = 230
   };
 }
 // what covers the ground, painted once into a small map: rock, pale path, asphalt, and the leaf litter under trees
-function cover({ rocks, paths, paved, woods }, [x0, z0, size], n = 1024) {
+function cover({ rocks, paths, paved, woods }, [x0, z0, size], n = 2048) {
   const layer = (draw) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.globalCompositeOperation = 'lighter'; g.setTransform(n / size, 0, 0, n / size, -x0 * n / size, -z0 * n / size); draw(g); return g.getImageData(0, 0, n, n).data; };
   const fill = (g, p, c) => { g.fillStyle = c; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); };
-  const a = layer((g) => { for (const r of rocks) fill(g, r.poly, '#f00'); g.lineJoin = 'round'; for (const p of paths) { g.strokeStyle = p.dark ? '#00f' : '#0f0'; g.lineWidth = p.w; g.beginPath(); p.line.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke(); } for (const p of paved) fill(g, p, '#00f'); }), b = layer((g) => { for (const p of woods) fill(g, p, '#f00'); });
+  const a = layer((g) => { for (const r of rocks) fill(g, r.poly, '#f00'); g.lineJoin = g.lineCap = 'round'; for (const p of paths) { g.strokeStyle = p.dark ? '#00f' : '#0f0'; g.lineWidth = p.w; g.beginPath(); p.line.forEach((q, i) => i ? g.lineTo(...q) : g.moveTo(...q)); g.stroke(); } for (const p of paved) fill(g, p, '#00f'); }), b = layer((g) => { for (const p of woods) fill(g, p, '#f00'); });
   const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { d[i * 4] = a[i * 4]; d[i * 4 + 1] = a[i * 4 + 1]; d[i * 4 + 2] = a[i * 4 + 2]; d[i * 4 + 3] = b[i * 4]; }
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
@@ -55,9 +55,9 @@ export function createLand(hf, shapes, box, res = 250) {
       .replace('#include <map_fragment>', /* glsl */`
       vec2 q = vWP.xz; float dist = length(vViewPosition), near = smoothstep(150.,25.,dist);
       vec2 rough = vec2(vn(q*.55)+vn(q*1.7)*.5, vn(q*.55+31.)+vn(q*1.7+31.)*.5) - .75; vec2 at = (q-uBox.xy)/uBox.z;
-      vec4 c0 = texture2D(uMap, at), c1 = texture2D(uMap, at + rough*2.4/uBox.z); bool off = any(lessThan(at,vec2(0.))) || any(greaterThan(at,vec2(1.)));
+      vec4 c0 = texture2D(uMap, at, -1.5), c1 = texture2D(uMap, at + rough*2.4/uBox.z); bool off = any(lessThan(at,vec2(0.))) || any(greaterThan(at,vec2(1.)));
       if(off){ c0 = vec4(0.); c1 = vec4(0.,0.,0.,1.); }
-      float rock = smoothstep(.35,.6,c1.r), path = smoothstep(.4,.6,c0.g), tar = smoothstep(.4,.6,c0.b), litter = smoothstep(.15,.85,texture2D(uMap, at + rough*9./uBox.z).a); if(off) litter = 1.;
+      float rock = smoothstep(.35,.6,c1.r), path = smoothstep(.35,.65,c0.g), tar = smoothstep(.35,.65,c0.b), litter = smoothstep(.15,.85,texture2D(uMap, at + rough*9./uBox.z).a); if(off) litter = 1.;
       float n1 = vn(q*.045), n2 = vn(q*.22+7.), n3 = vn(q*2.3), n4 = vn(q*9.);
       vec3 grass = mix(vec3(.075,.125,.032), vec3(.135,.19,.055), n2*.65+n1*.35); grass = mix(grass, vec3(.21,.19,.09), smoothstep(.66,.9,n1*.55+vn(q*.13+3.)*.45)*.5);
       grass *= .80 + .4*mix(.5,n3*.5+n4*.5,near);
