@@ -1,12 +1,20 @@
 # Handoff
 
+## The menus of places (2026-12-27)
+
+- The row of every place is now two menus and a button. `kind` in `SCENES` decides where a place goes: `Real club` under Real facilities (A to Z), `Generic club` and then `Hut` under Generic facilities, `Reference` beside them. No menu edit is needed for a new place.
+- `note` in `SCENES` is the small line under the name. For a real club give the town, as in `Stamford, CT`; the number of courts is counted from the club's drawing.
+- The drawings are in `ICONS` in `main.js`, one row for each place: `plan` holds the courts (across, along, turn), `k` their scale and `hut` the rest. A place without a row still works, with no drawing or count.
+- Ids and addresses are unchanged. "Regulation court" is now called "Reference court".
+- `tools/domtest.mjs` with `menu` as its last argument runs the checks of the menus alone.
+
 ## Parts shared by the real clubs (2026-12-27)
 
 - `site/js/clubparts.js` is new and changes nothing for the places already there. A new club can take water, docks, boats, cars, umbrellas and tables, pavers, stairs, ramps, gambrel and hipped roofs, windows, hedges, flower beds and snowless evergreens from it.
 - `createLand` in `summer.js` takes two new settings: `sand` (bare ground in place of rock) and `snap` (a clean shoreline). `createLeafyTrees` takes `tint` for fall colors and `y` for a foot off the ground.
 - `kit.js` lights up to ten courts in one place (it was six), and `walk.js` lets a place say how far you can `roam`.
 - `Site.court()` takes `turn` (a court set crosswise) and `rise` (one higher or lower than the rest), and the lights, players, ball and court labels follow. `createLand` takes `golf` (rough, fairways, greens and sand on a map of its own) and `tar` (the color of the paving). `roomMaterial` in `kit.js` takes `day`, for a room that is mostly windows.
-- A new real club adds a row to `SCHEMES` in `kit.js`, to `SCENES` in `scenes.js`, to the icons in `main.js`, and to `tools/domtest.mjs` and `tools/walktest.mjs`. Two club branches that add rows side by side conflict there when merged: keep both rows.
+- A new real club adds a row to `SCHEMES` in `kit.js`, to `SCENES` in `scenes.js`, to `ICONS` in `main.js`, and to `tools/domtest.mjs` and `tools/walktest.mjs`. Two club branches that add rows side by side conflict there when merged: keep both rows.
 
 ## Off the Wires ad (2026-12-24, released)
 

@@ -10,7 +10,7 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 
 | Address | What it shows |
 |---|---|
-| `#court` | One regulation court, with measurements and a drop-down of points to play on it |
+| `#court` | The reference court: one court built to regulation size, with measurements and a drop-down of points to play on it |
 | `#shingle` | Shingled hut with a stone chimney and porch |
 | `#glass` | Timber and glass hut with a firepit terrace |
 | `#pair` | Two courts and a cottage |
@@ -23,6 +23,8 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 | `#braeburn` | A real club: Brae Burn Country Club in West Newton, MA, with five paddle courts round a warming hut, one set crosswise and one 4 ft lower |
 | `#fly-by` | The fly-by of the four-court club |
 | `#point` | Four players play a ten-shot point, with seven cameras, slow motion and the ball's flight |
+
+The bar at the bottom has two menus and a button: **Real facilities** lists the clubs modeled from real places, **Generic facilities** the club layouts and huts designed for this project, and **Reference court** opens the single court. A closed menu names the place you are looking at. The addresses above open the same places.
 
 In the clubs every court plays its own point. **Courts** opens a list with one drop-down for each court: shuffle, one point over and over, or no point, and one that sets them all. While it is open a number stands over each court. Shuffle is the default. It draws a point at random, never the same one twice running, and the players walk to their places in between.
 
