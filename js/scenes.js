@@ -7,6 +7,7 @@ import * as N from './nature.js';
 import * as P from './props.js';
 import { roxbury } from './roxbury.js';
 import { foxmeadow } from './foxmeadow.js';
+import { tennaqua } from './tennaqua.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = DECK_H;
 
@@ -133,6 +134,7 @@ export const SCENES = {
   six: { title: 'Six courts', kind: 'Scene', blurb: 'Two rows joined by raised walkways', make: six },
   roxbury: { title: 'Roxbury', kind: 'Real club', blurb: 'Roxbury Swim and Tennis Club in Stamford, CT, modeled from a satellite view', make: () => roxbury(Site) },
   foxmeadow: { title: 'Fox Meadow', kind: 'Real club', blurb: 'Fox Meadow Tennis Club in Scarsdale, NY, in winter, modeled from satellite views', make: () => foxmeadow(Site) },
+  tennaqua: { title: 'Tennaqua', kind: 'Real club', blurb: 'Tennaqua Swim and Racquet Club in Deerfield, IL, in winter, modeled from satellite views', make: () => tennaqua(Site) },
 };
 /* fly-by of the four courts: camera and look-at points with times in seconds */
 export const FLY = {
