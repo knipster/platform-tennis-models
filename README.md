@@ -21,7 +21,7 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 | `#tennaqua` | A real club: Tennaqua Swim and Racquet Club in Deerfield, IL, with six paddle courts round a lodge, under snow |
 | `#indiantrail` | A real club: Indian Trail Club in Franklin Lakes, NJ, with ten paddle courts between a clubhouse, a lake and its docks |
 | `#braeburn` | A real club: Brae Burn Country Club in West Newton, MA, with five paddle courts round a warming hut, one set crosswise and one 4 ft lower |
-| `#foxchapel` | A real club: Fox Chapel Racquet Club in Pittsburgh, PA, with five paddle courts on a hillside, in a Nationals setup with three temporary courts and bleachers. The temporary parts are an unofficial guess |
+| `#foxchapel` | A real club: Fox Chapel Racquet Club in Pittsburgh, PA, with five paddle courts on a hillside, in a Nationals setup with three temporary courts and a hill to watch them from. The temporary parts are an unofficial guess |
 | `#fly-by` | The fly-by of the four-court club |
 | `#point` | Four players play a ten-shot point, with seven cameras, slow motion and the ball's flight |
 
@@ -70,7 +70,7 @@ Brae Burn is laid out from four satellite views solved together, with details fr
 
 ![Brae Burn from the air](previews/brae-burn.jpg)
 
-Fox Chapel is laid out from a straight-down satellite view and two slanted ones solved together, with details from photos. [docs/FOX_CHAPEL.md](docs/FOX_CHAPEL.md) says what is measured, what is read from pictures and what is a guess. The three temporary courts, the bleachers and the tents are an unofficial guess at a Nationals setup. The project isn't connected with the club or the APTA.
+Fox Chapel is laid out from a straight-down satellite view and two slanted ones solved together, with details from photos. [docs/FOX_CHAPEL.md](docs/FOX_CHAPEL.md) says what is measured, what is read from pictures and what is a guess. The three temporary courts, the tents and the hill to watch from are an unofficial guess at a Nationals setup. The project isn't connected with the club or the APTA.
 
 ![The temporary courts at Fox Chapel](previews/fox-chapel.jpg)
 
@@ -94,7 +94,7 @@ PaddleClip and CharitiesClip were measured from video. The ball and the players'
 - `site/js/tennaqua.js` is the plan of Tennaqua in feet, its lodge, pools, playground and highway wall
 - `site/js/indiantrail.js` is the plan of Indian Trail in feet and its clubhouse. `clubparts.js` makes parts for any real club: lakes, docks, boats, cars, terrace furniture, stairs, roofs, windows, hedges and evergreens
 - `site/js/braeburn.js` is the plan of Brae Burn in feet, its hut, shed, pool house and golf holes. `Site.court()` in `scenes.js` takes `turn` for a court set crosswise and `rise` for one higher or lower than the rest
-- `site/js/foxchapel.js` is the plan of Fox Chapel in feet, its hillside, hut, bleachers, pool and clubhouse. `Site.court()` takes `yaw` for a court at any angle, `frame()` in `clubparts.js` gives a building or a deck a ruler of its own at an angle, and `follow` on a place moves its shadows with the camera
+- `site/js/foxchapel.js` is the plan of Fox Chapel in feet, its hillside, hut, pool and clubhouse, and the bleachers, which `BLEACHERS` hides or shows. `Site.court()` takes `yaw` for a court at any angle, `frame()` in `clubparts.js` gives a building or a deck a ruler of its own at an angle, and `follow` on a place moves its shadows with the camera
 - `site/js/kit.js` holds the materials and lighting, and `textures.js` makes every texture in code
 - `site/lib/` is three.js 0.187.0, under its own MIT licence
 - `site/js/explore.js` moves the camera with the keyboard while exploring, and `walk.js` does the walking

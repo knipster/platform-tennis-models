@@ -1,6 +1,6 @@
 # Fox Chapel
 
-`#foxchapel` is Fox Chapel Racquet Club in Pittsburgh, PA, at the end of winter and in a Nationals setup: its own five paddle courts, the hut and the viewing platform on the hill, the parking, the pool, the clubhouse and nine tennis courts, with three temporary paddle courts, bleachers and tents on and beside the two tennis courts by the terrace. It was made in December 2026.
+`#foxchapel` is Fox Chapel Racquet Club in Pittsburgh, PA, at the end of winter and in a Nationals setup: its own five paddle courts, the hut and the viewing platform on the hill, the parking, the pool, the clubhouse and nine tennis courts, with three temporary paddle courts and tents on and beside the two tennis courts by the terrace, and spectators on the hill next to them. It was made in December 2026.
 
 **The temporary facilities are an unofficial guess.** They are not the organizers' plan, and the line under the title says so. The project isn't connected with the club or the APTA. No satellite picture, photo or diagram is in this repo: they were used to measure from and to look at. The club's logo is left out.
 
@@ -16,8 +16,8 @@ In `site/js/foxchapel.js` x runs across the tennis courts and z along them, in f
 | Place of the nine tennis courts and outline of their fences | Outline, eaves and ridge of the hut | The hut's gable, siding, band of windows and patio behind clear curtains | Which sides the doors are on, and most of the steps |
 | | The red-brown decking and the viewing platform | Wooden rails, bath house, snack hut, terrace, brick plaza and hedge | Inside of the hut, and its back |
 | | Pool, playground, clubhouse roof, paths, lots and roads | Rows of parked cars | Walls and heights of the clubhouse, of which only the roof was seen |
-| | | | The hills and single trees |
-| | | | **Everything temporary:** places of the three courts, their platform and steps, the bleachers and their 12 rows, the tents, bar, tables and food trucks |
+| | | | The hills and single trees, with the height and shape of the grassy hill beside the temporary courts |
+| | | | **Everything temporary:** places of the three courts, their platform and steps, the tents, bar, tables and food trucks |
 
 ## The courts
 
@@ -36,6 +36,10 @@ A court's number is its place in `COURTS`, then in `TEMP`, so changing the order
 
 The mesh is off the tennis fence round the temporary courts, and only its frame stands, as the club does it for the spectators. You can step through the frame. The other tennis courts keep their mesh. In the code that is `mesh: false` in `chainLink()`.
 
+## The bleachers
+
+There are none to see: people stand on the hill south of the temporary courts instead. The bleachers are still in the code, in `bleachers()` and `STANDS`, behind a switch. Set `BLEACHERS` to `true` in `site/js/foxchapel.js` and they are back in place of the people on the hill, with their own view and their own steps in the walk test.
+
 ## The season
 
 The Nationals are played in March: [March 17 to 20 in 2005](https://platformtennishalloffame.org/event/2005-national-championships/) at this club, and early March in later years. So the trees are bare, the lawns are still tan, the tennis nets are down and the pools are covered. There is no snow, to let the brick paths and the tennis courts show.
@@ -43,6 +47,6 @@ The Nationals are played in March: [March 17 to 20 in 2005](https://platformtenn
 ## Changing it
 
 - Courts, lots, roads, paths, pools and hedges are the lists at the top of `site/js/foxchapel.js`. The lie of the land is `land(x, z)`, from a few profiles along x.
-- `championship()` builds everything temporary around the courts in `TEMP`. `STANDS` holds the bleachers.
+- `championship()` builds everything temporary around the courts in `TEMP`. `BANK` is the hill to watch from, and `onTheHill()` puts the people on it.
 - `yaw` in `COURTS` turns a court, in degrees.
-- `node tools/walktest.mjs foxchapel,foxchapelHill` walks from the brick path onto the three temporary courts, up the bleachers and through the tent, then up the hill to the other five and into the hut.
+- `node tools/walktest.mjs foxchapel,foxchapelHill` walks from the brick path onto the three temporary courts, up the hill beside them and through the tent, then up the hill to the other five and into the hut.

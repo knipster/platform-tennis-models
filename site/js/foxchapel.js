@@ -1,5 +1,5 @@
 // Fox Chapel Racquet Club, Pittsburgh, PA: a real club, laid out by measuring three satellite views together, and set up for the Nationals:
-// five paddle courts of its own up the hill, and three temporary ones with bleachers down on two of the tennis courts.
+// five paddle courts of its own up the hill, and three temporary ones down on two of the tennis courts, with a hill beside them to watch from.
 // x runs across the tennis courts, away from the pool, and z along them, in feet. +z points to Hunt Road (a little east of south). The height is 0 on the tennis courts.
 // docs/FOX_CHAPEL.md says what was measured, what was read from pictures and what is a guess.
 import * as THREE from 'three';
@@ -28,6 +28,8 @@ const HUT = { x: -510.2 + MID, z: -93, yaw: -25.6 * RAD, X: 11.4, Z: 13.6, up: 2
 const TENNIS = [ // the pads, and the middle of each court on them. The three temporary courts cover the first pad
   { poly: [[-31, -62], [81, -62], [81, 59], [-31, 59]], courts: [], gates: [[-31, -20], [81, 0]] }, { poly: [[95, -62], [157, -62], [157, 59], [95, 59]], courts: [[126.7, 0]] },
   { poly: [[171, -62], [262, -62], [282, -42], [282, 59], [171, 59]], courts: [[202.4, -0.7], [253.3, -0.7]] }, { poly: [[-15, -178], [6, -205], [200, -205], [200, -90], [-15, -90]], courts: [[13.7, -148.8], [64.9, -148.7], [116.3, -148.7], [167.5, -148.7]] }].map(t => ({ poly: E(t.poly), courts: E(t.courts) }));
+// The bleachers beside the temporary courts are kept but not shown: people stand on the hill there instead. Set this to true to have them back
+export const BLEACHERS = false;
 const STANDS = { x0: -32 + MID, x1: 55 + MID, z: 77.5, rows: 12, floor: 3, tread: 2, rise: 0.9 }; // the front edge, climbing towards +z
 const TERRACE = { x0: -62 + MID, x1: -45 + MID, z0: -38, z1: 35, y: 2.8 };
 const BRICK = [ // paths of red brick
@@ -49,11 +51,12 @@ const soft = (T, r) => { const f = line1(T); return (v) => (f(v - r) + f(v + r) 
 const FLOOR = soft([[-900, 62], [-700, 37], [-600, 27], [-562, 24.6], [-538, 22.6], [-512, 19.6], [-475, 18], [-440, 16.4], [-385, 13], [-320, 7.6], [-263, 5], [-205, 2.2], [-75, 2.2], [-58, 2.4], [-44, 0.3], [-30, -0.15], [290, -0.15], [330, -1.5], [600, -7]], 5);
 const NORTH = soft([[-900, -260], [-600, -188], [-490, -168], [-440, -152], [-380, -124], [-330, -92], [-270, -88], [-200, -104], [-90, -122], [-30, -216], [205, -216], [330, -260], [600, -340]], 14), SOUTHERN = soft([[-900, -140], [-600, -96], [-540, -84], [-500, -62], [-470, -28], [-440, 12], [-390, 26], [-330, 50], [-262, 112], [-200, 140], [-100, 145], [-40, 112], [50, 118], [60, 206], [175, 206], [225, 140], [285, 66], [600, -60]], 12);
 const HUNT = soft([[-900, -60], [-760, -30], [-620, 18], [-500, 46], [-410, 100], [-330, 165], [-240, 212], [-150, 238], [0, 244], [90, 240], [170, 216], [250, 166], [330, 108], [440, 40], [700, -110]], 8), HUNTY = soft([[-900, 66], [-620, 34], [-500, 31], [-410, 26], [-330, 20], [-240, 14], [-150, 9.5], [0, 5.5], [170, 2.4], [330, 0], [600, -5]], 20);
+const BANK = { x0: -52, x1: 56, z0: 73, top: 114, z1: 178, y: 7.5 }; // the grassy hill south of the temporary courts, where people stand to watch: its foot is at the brick path
 const land = (x, z) => {
   x -= MID; const h = FLOOR(x), n = NORTH(x), e = SOUTHERN(x), r = HUNT(x), y = HUNTY(x), S = THREE.MathUtils.smoothstep, hill = (d, k, top) => top * (1 - Math.exp(-Math.max(0, d) * k / top)), roll = (N.vnoise(x * 0.014 + 3, z * 0.014) - 0.5) * 16;
   if (z < n) { const d = n - z; return h - 4 * S(d, 4, 26) + 4 * S(d, 26, 50) + hill(d - 34, 0.5, 100) + roll * S(d, 40, 130); } // a small hollow, then the wooded hill
   if (z > r + 12) { const d = z - r - 12; return y + hill(d, 0.34, 80) + roll * S(d, 20, 120); }
-  if (z > e) return h + (y - h) * S(z, e, Math.max(e + 14, r - 12)); return h;
+  const g = z > e ? h + (y - h) * S(z, e, Math.max(e + 14, r - 12)) : h, b = z < BANK.z0 ? 0 : S(z, BANK.z0, BANK.top) * (1 - S(z, BANK.top + 12, BANK.z1)) * S(x, BANK.x0, BANK.x0 + 22) * (1 - S(x, BANK.x1 - 24, BANK.x1)); return g + (BANK.y - g) * b;
 };
 
 /* ------------------------------------------------------------ small builders */
@@ -156,13 +159,9 @@ function hillside(s) {
 }
 
 /* ------------------------------------------------------------ the Nationals setup */
-function championship(s) {
-  const b = s.b, S = STAGE, [a, m, c] = TEMP.map(p => p[0]), walks = [[a + 15.3, S.z1, m - 15.3, 42.3], [m + 15.3, S.z1, c - 15.3, 42.3]];
-  s.deck([[S.x0, S.z0, S.x1, S.z1], ...walks], H, { dir: 1, color: '#9a8d7b', frost: 0 }); const R = (...l) => s.rail(l, H, { color: '#2a2e30', top: '#8d8a80', cables: 3 });
-  const steps = [a - 7, m, c + 7], w = 7; { let x = S.x0 + 0.2; for (const q of [...steps, S.x1 - 0.2 + w / 2]) { if (q - w / 2 - x > 0.5) R([x, S.z0 + 0.2], [q - w / 2, S.z0 + 0.2]); x = q + w / 2; } } for (const x of steps) stairs(s, x, S.z0, Math.PI, w, H, 0, { color: '#9a8d7b', riser: '#4d453c', rail: '#2a2e30' });
-  for (const x of [S.x0 + 0.2, S.x1 - 0.2]) R([x, S.z0 + 0.2], [x, S.z1]); for (const q of walks) R([q[0] + 0.2, 42.1], [q[2] - 0.2, 42.1]);
-  for (const x of [a, m - 9, m + 9, c]) P.bench(b, x, H, S.z1 - 1.4, Math.PI, 6);
-  // the bleachers: metal, four blocks of seats with aisles between them, over the grass south of the brick path
+// the bleachers: metal, four blocks of seats with aisles between them, over the grass south of the brick path
+function bleachers(s) {
+  const b = s.b;
   const B = STANDS, L = B.x1 - B.x0, AL = '#b3b8ba', DK = '#7e8588', aisle = 4, n = 4, sw = (L - aisle * (n - 1)) / n, front = 4.2, seats = [], y = (i) => B.floor + i * B.rise, z = (i) => B.z + front + i * B.tread, X = (B.x0 + B.x1) / 2, back = z(B.rows), box = (w, h, d, x, yy, zz, color, k = 'metal') => b.box(k, w, h, d, x, yy, zz, { color });
   box(L, 0.14, front, X, B.floor - 0.07, B.z + front / 2, AL); s.floors.push([B.x0, B.z, B.x1, B.z + front, B.floor]);
   for (let i = 0; i < B.rows; i++) { s.floors.push([B.x0, z(i), B.x1, z(i + 1), y(i)]); box(L, 0.1, 1.15, X, y(i) - 0.05, z(i) + 0.55, '#777c7c', 'solid'); box(L, 0.5, 0.06, X, y(i) - 0.3, z(i) + 0.02, DK); for (let k = 0; k < n; k++) { const x = B.x0 + sw / 2 + k * (sw + aisle); box(sw, 0.12, 0.9, x, y(i) + 1.42, z(i) + 1.55, '#a3a7a6', 'solid'); seats.push([x, i]); if (k < n - 1) { const q = x + sw / 2 + aisle / 2; box(aisle, 0.1, 0.95, q, y(i) + 0.4, z(i) + 1.55, '#d6b740'); } } }
@@ -171,6 +170,21 @@ function championship(s) {
   guard([B.x0, B.z + 0.1], [B.x1, B.z + 0.1], B.floor, B.floor); guard([B.x0, back], [B.x1, back], y(B.rows - 1) + 0.4, y(B.rows - 1) + 0.4); for (const x of [B.x0 + 0.1, B.x1 - 0.1]) guard([x, B.z + front], [x, back], B.floor, y(B.rows - 1) + 0.4);
   stairs(s, B.x0, B.z + front / 2, -Math.PI / 2, 3.8, B.floor, s.hf(B.x0 - 5, B.z + 2), { color: AL, riser: DK, rail: '#9ea4a6' }); stairs(s, B.x1, B.z + front / 2, Math.PI / 2, 3.8, B.floor, s.hf(B.x1 + 5, B.z + 2), { color: AL, riser: DK, rail: '#9ea4a6' });
   { const r = rng(2027), blocks = [[], [], [], []]; for (const [x, i] of seats) { const k = Math.round((x - B.x0 - sw / 2) / (sw + aisle)); for (let u = -sw / 2 + 1; u < sw / 2 - 0.8; u += 1.9) if (r() < 0.27 - i * 0.006) blocks[k].push({ at: [x + u + (r() - 0.5) * 0.3, y(i), z(i) + 0.55], face: Math.PI + (r() - 0.5) * 0.3, sit: 1, coat: r() * 6 | 0, s: 0.95 + r() * 0.1, look: Math.PI + (r() - 0.5) * 0.9 }); } for (const l of blocks) { l.sort((p, q) => p.at[2] - q.at[2] || p.at[0] - q.at[0]); for (let i = 0; i < l.length; i += 7) s.root.add(crowd(l.slice(i, i + 7), 26)); } s.fans = blocks.flat().length; }
+}
+// people standing on the hill instead, in small groups that all look at the courts
+function onTheHill(s) {
+  const r = rng(2027), all = [], clear = (x, z, d, l) => l.every(q => Math.hypot(q[0] - x, q[1] - z) > d), trees = [[-40, 88], [-52, 100], [-26, 120]];
+  for (let i = 0; i < 900 && all.length < 84; i++) { const cx = -27 + r() * 66, cz = 78 + r() ** 1.25 * 33, n = 1 + (r() * 3.4 | 0), near = []; if (!clear(cx, cz, 4.6, all)) continue; for (let k = 0; k < n; k++) { const x = cx + (k - (n - 1) / 2) * 2.1 + (r() - 0.5) * 0.5, z = cz + (r() - 0.5) * 1.3; if (clear(x, z, 3.4, trees)) near.push([x, z]); } all.push(...near); }
+  all.sort((p, q) => Math.floor((p[0] + 40) / 14) - Math.floor((q[0] + 40) / 14) || p[1] - q[1]); const people = all.map(([x, z]) => { const face = Math.atan2(25 - x, 12 - z) + (r() - 0.5) * 0.5; return { at: [x + MID, s.hf(x + MID, z) + 0.02, z], face, look: face + (r() - 0.5) * 0.7, coat: r() * 6 | 0, s: 0.95 + r() * 0.1 }; });
+  for (let i = 0; i < people.length; i += 7) s.root.add(crowd(people.slice(i, i + 7), 26)); s.fans = people.length;
+}
+function championship(s) {
+  const b = s.b, S = STAGE, [a, m, c] = TEMP.map(p => p[0]), walks = [[a + 15.3, S.z1, m - 15.3, 42.3], [m + 15.3, S.z1, c - 15.3, 42.3]];
+  s.deck([[S.x0, S.z0, S.x1, S.z1], ...walks], H, { dir: 1, color: '#9a8d7b', frost: 0 }); const R = (...l) => s.rail(l, H, { color: '#2a2e30', top: '#8d8a80', cables: 3 });
+  const steps = [a - 7, m, c + 7], w = 7; { let x = S.x0 + 0.2; for (const q of [...steps, S.x1 - 0.2 + w / 2]) { if (q - w / 2 - x > 0.5) R([x, S.z0 + 0.2], [q - w / 2, S.z0 + 0.2]); x = q + w / 2; } } for (const x of steps) stairs(s, x, S.z0, Math.PI, w, H, 0, { color: '#9a8d7b', riser: '#4d453c', rail: '#2a2e30' });
+  for (const x of [S.x0 + 0.2, S.x1 - 0.2]) R([x, S.z0 + 0.2], [x, S.z1]); for (const q of walks) R([q[0] + 0.2, 42.1], [q[2] - 0.2, 42.1]);
+  for (const x of [a, m - 9, m + 9, c]) P.bench(b, x, H, S.z1 - 1.4, Math.PI, 6);
+  if (BLEACHERS) bleachers(s); else onTheHill(s);
   // the tent over the terrace, with high tables and a bar
   const T = TERRACE, t = T.y; tent(b, T.x0 + 0.6, T.z0 + 9.4, T.x1 + 0.2, T.z1 - 2, t, { eave: 8.4, rise: 5, bays: 3 }); for (const [x, z] of [[-49, -25], [-56, -22], [-49, -16], [-55, -9], [-49, -3], [-49, 10], [-55, 17], [-49, 22]]) { P.highTable(b, x + MID, t, z); s.walls.push([x + MID - 0.8, z, x + MID + 0.8, z]); }
   b.box('wood', 2.2, 3.6, 12, T.x0 + 4.4, t + 1.8, 2.5, { color: '#5d4534', flat: 1 }); b.box('wood', 2.9, 0.2, 12.6, T.x0 + 4.5, t + 3.7, 2.5, { color: '#a98a63', flat: 1 }); s.walls.push([T.x0 + 5.8, -3.6, T.x0 + 5.8, 8.8], [T.x0 + 5.8, -3.6, T.x0 + 2.8, -3.6], [T.x0 + 5.8, 8.8, T.x0 + 2.8, 8.8]); { const r = rng(6); for (let i = 0; i < 18; i++) b.rod('solid', [T.x0 + 3.9 + r() * 0.7, t + 3.8, -2.8 + i * 0.6], [T.x0 + 4 + r() * 0.5, t + 4.5 + r() * 0.3, -2.8 + i * 0.6], 0.11, { seg: 7, color: ['#3c5a3a', '#7a3b22', '#d9d6cb', '#8c6a2c'][i % 4] }); }
@@ -227,7 +241,7 @@ export function foxchapel(Site) {
   { const x = 108.5 + MID, z = -72.5; b.box('solid', 22, 8, 9, x, 4, z, { color: '#7d6d5b' }); b.box('shingle', 24, 0.4, 11.4, x, 8.3, z, { color: '#b9b6ae' }); s.walls.push([x - 11, z - 4.5, x + 11, z - 4.5], [x - 11, z + 4.5, x + 11, z + 4.5]); }
   for (const h of HEDGES) { hedge(b, hf, h.line, h.w, h.h, '#2f4a2b', 3, false); s.walls.push([...h.line[0], ...h.line[1]]); }
 
-  // parking: rows of cars, and the food trucks at the end by the bleachers
+  // parking: rows of cars, and the food trucks at the end by the hill
   const ROOF = drawn(hf, RES, WARP), COL = ['#22262c', '#8f959b', '#dfe1e0', '#33415e', '#3b3f45', '#7c2b2b', '#b4b8bb', '#1a1c1f', '#5b6068', '#c9c5ba'], put = (x, z, ry, i) => { const y = ROOF(x + MID, z); car(b, x + MID, y + 0.06, z, ry, COL[(i * 7 + 3) % 10], i % 3 ? 1 : 0); s.walls.push([x + MID - 2.4 * Math.abs(Math.cos(ry)) - 5 * Math.abs(Math.sin(ry)), z - 5 * Math.abs(Math.cos(ry)) - 1, x + MID + 2.4 * Math.abs(Math.cos(ry)) + 5 * Math.abs(Math.sin(ry)), z + 5 * Math.abs(Math.cos(ry)) + 1]); };
   { let i = 0; for (const z of [-58, -48.6, -39.4, -30, -20.6, -11.4, -2, 7.4, 16.6, 26]) if (i++ !== 6) put(-262, z, Math.PI / 2, i); for (const [o, a] of [[0, 0], [15.6, Math.PI]]) for (let k = 0; k < 7; k++) { const t = k * 9.3, x = -352 + t * 0.55 + o * 0.83, z = -38 + t * 0.835 - o * 0.55; if (i++ % 6) put(x, z, 2.16 + a, i); } for (const [x, z, a] of [[-386, -101, 0.5], [-377, -96, 0.55], [-322, -62, 0.6], [-313, -58, 0.6], [-398, -12, 0.95], [-392, -2, 0.98], [-384, 8, 1], [-306, 62, 2.6], [-297, 66, 2.6]]) put(x, z, a, i++); for (let k = 0; k < 8; k++) if (k !== 3) put(142, 96 + k * 11, 1.75, i++); for (let k = 0; k < 7; k++) if (k !== 5) put(163, 94 + k * 11.4, -1.4, i++); }
   foodTruck(b, at(72 + MID, hf(72 + MID, 100) + 0.05, 102, Math.PI), '#c9d3cf', '#2f6f63'); foodTruck(b, at(72 + MID, hf(72 + MID, 140) + 0.05, 140, Math.PI), '#d9b24a', '#8c3a2a', 16); for (const z of [102, 140]) s.walls.push([68 + MID, z - 13, 68 + MID, z + 11], [76 + MID, z - 13, 76 + MID, z + 11], [68 + MID, z - 13, 76 + MID, z - 13]);
@@ -249,6 +263,6 @@ export function foxchapel(Site) {
   s.root.add(meshes(b.geometries()), meshes(s.wire.geometries()));
   s.halos = []; const L = N.createHalos(s.lampPts, { size: 9 }); L.userData.lamp = 1; const M = N.createHalos(s.warmPts, { color: '#ffb861', size: 3.2, strength: 0.8 }); s.halos.push(L, M); s.root.add(L, M);
   U.uHut.value.set(TERRACE.x0 + 8, -6, 9, 30);
-  const w = (x, y, z) => [x + MID, y, z], on = (i, u, v, y) => { const { p, yaw } = COURTS[i], c = Math.cos(yaw), n = Math.sin(yaw); return [p[0] + u * c + v * n, y, p[1] - u * n + v * c]; }; s.cams = [cam('The championship courts', w(-92, 58, -92), w(16, 1, 34), 46), cam('From the bleachers', w(12, STANDS.floor + 10 * STANDS.rise + 5.4, 103), w(15.7, 12.9, 71.6), 60), cam('Under the tent', w(-58.5, TERRACE.y + 5.7, 27), w(-34, 5.6, 8), 66), cam('Court 7', w(25, H + 5.6, 38.6), w(25, H + 2.6, 4), 62), cam('Up the hill', w(-372, 62, -52), w(-500, 20, -92), 50), cam('The paddle hut', on(4, 8, 33.8, 33.7), on(4, -22, 47.2, 30.8), 62), cam('On the platform', on(1, -44.6, -25, 26.7), on(1, -13, -6.2, 23), 64), cam('Court 5', [COURTS[4].p[0] - 25.8, 33.6, COURTS[4].p[1] - 7.9], [COURTS[4].p[0] + 6, 30.4, COURTS[4].p[1] + 1.8], 62), cam('The whole club', w(-168, 330, 400), w(-172, 0, -26), 52), cam('Straight down', w(-150, 600, -19.9), w(-150, 0, -20), 50)];
+  const w = (x, y, z) => [x + MID, y, z], on = (i, u, v, y) => { const { p, yaw } = COURTS[i], c = Math.cos(yaw), n = Math.sin(yaw); return [p[0] + u * c + v * n, y, p[1] - u * n + v * c]; }; s.cams = [cam('The championship courts', w(-92, 58, -92), w(16, 1, 34), 46), BLEACHERS ? cam('From the bleachers', w(12, STANDS.floor + 10 * STANDS.rise + 5.4, 103), w(15.7, 12.9, 71.6), 60) : cam('From the hill', w(8, BANK.y + 8.2, 117), w(14, 9.6, 71.6), 56), cam('Under the tent', w(-58.5, TERRACE.y + 5.7, 27), w(-34, 5.6, 8), 66), cam('Court 7', w(25, H + 5.6, 38.6), w(25, H + 2.6, 4), 62), cam('Up the hill', w(-372, 62, -52), w(-500, 20, -92), 50), cam('The paddle hut', on(4, 8, 33.8, 33.7), on(4, -22, 47.2, 30.8), 62), cam('On the platform', on(1, -44.6, -25, 26.7), on(1, -13, -6.2, 23), 64), cam('Court 5', [COURTS[4].p[0] - 25.8, 33.6, COURTS[4].p[1] - 7.9], [COURTS[4].p[0] + 6, 30.4, COURTS[4].p[1] + 1.8], 62), cam('The whole club', w(-168, 330, 400), w(-172, 0, -26), 52), cam('Straight down', w(-150, 600, -19.9), w(-150, 0, -20), 50)];
   s.walk = [-38.5 + MID, 69, 0.35]; s.target = V(MID - 60, 4, 10); s.reach = 150; return s;
 }
