@@ -15,6 +15,16 @@ import { frame, stairs, slope, sheet, flat, drawn, car, tableSet, paverMaterial,
 const V = (x, y, z) => new THREE.Vector3(x, y, z), cam = (name, p, t, fov) => ({ name, p, t, fov }), at = (x, y, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), RAD = Math.PI / 180;
 const both = (b, k, pts, color) => { b.poly(k, pts, { color }); b.poly(k, [...pts].reverse(), { color }); };
 
+// a low clipped hedge along a straight line: upright sides and a flat top, roughened by its leaves
+function clipped(b, hf, { line: [[ax, az], [bx, bz]], w, h }, color) {
+  const L = Math.hypot(bx - ax, bz - az), d = [(bx - ax) / L, (bz - az) / L], n = Math.round(L / 0.3), S = [], P = [], I = [], a = w / 2;
+  for (const y of [0, 0.35, 0.7, 0.92]) S.push([-a, y * h]); for (const x of [-0.86, -0.5, -0.17, 0.17, 0.5, 0.86]) S.push([x * a, h]); for (const y of [0.92, 0.7, 0.35, 0]) S.push([a, y * h]);
+  const m = S.length, leaf = (k, j, q) => (N.hash(k * 7 + q, j * 13 + q) - 0.5) * 0.16;
+  for (let k = 0; k <= n; k++) { const t = L * k / n, cx = ax + d[0] * t, cz = az + d[1] * t, y0 = hf(cx, cz), end = k === 0 || k === n ? 0.9 : 1; S.forEach(([u, v], j) => { const g = 1 + (N.vnoise(t * 0.5, j > m / 2 ? 9 : 3) - 0.5) * 0.16, U = u * g * end + leaf(k, j, 1), T = leaf(k, j, 2); P.push(cx - d[1] * U + d[0] * T, y0 + (v ? v * end + leaf(k, j, 3) * 0.7 : -0.2), cz + d[0] * U + d[1] * T); if (k < n && j < m - 1) { const o = k * m + j, e = o + m; I.push(o, o + 1, e, o + 1, e + 1, e); } }); }
+  for (const k of [0, n]) for (let j = 1; j < m - 1; j++) { const o = k * m; I.push(...(k ? [o, o + j, o + j + 1] : [o, o + j + 1, o + j])); }
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g = g.toNonIndexed(); g.computeVertexNormals(); b.add('solid', g, null, color);
+}
+
 /* ------------------------------------------------------------ the plan, in feet */
 // The plan was measured from the net of the tennis court beside the terrace. The scene has its middle 170 ft west of that, so that everything lies about evenly round it
 const MID = 170, E = (l) => l.map(([x, z, ...r]) => [x + MID, z, ...r]);
@@ -42,7 +52,8 @@ const ROADS = [{ w: 21, line: E([[-900, -60], [-760, -30], [-620, 18], [-500, 46
 const POOL = E([[-142, -65.8], [-98, -70], [-89, 4], [-169, 10], [-176, -22], [-139, -34]]), BABY = E([[-229, -16], [-214, -18], [-211, 14], [-226, 16], [-231, 4]]), SAND = E([[-246, -58], [-222, -72], [-192, -64], [-198, -40], [-212, -24], [-244, -24]]);
 const POOLDECK = E([[-168, -78], [-120, -92], [-78, -92], [-70, -86], [-70, 34], [-88, 38], [-120, 28], [-176, 30], [-196, 22], [-196, -30], [-180, -52]]), KIDS = E([[-248, -26], [-200, -26], [-200, 26], [-248, 26]]);
 const HOUSE = { roof: E([[-170, 42], [-82, 72], [-113, 138], [-201, 108]]), y: 4 };
-const HEDGES = [{ line: E([[-34, -70], [88, -70]]), w: 9, h: 9 }, { line: E([[-251, -64], [-251, 44]]), w: 5, h: 7 }, { line: E([[-198.6, -30], [-198.6, 44]]), w: 4, h: 6 }];
+const HEDGES = [{ line: E([[-34, -70], [88, -70]]), w: 9, h: 9 }, { line: E([[-251, -64], [-251, 44]]), w: 5, h: 7 }];
+const LOWHEDGE = { line: E([[-198.6, -30], [-198.6, 44]]), w: 2.6, h: 1.25 }; // between the two pools, clipped to about 15 inches
 
 /* ------------------------------------------------------------ the lie of the land */
 const line1 = (T) => (v) => { if (v <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (v <= T[i][0]) { const [a, p] = T[i - 1], [c, q] = T[i], t = (v - a) / (c - a); return p + (q - p) * t; } return T.at(-1)[1]; };
@@ -257,6 +268,7 @@ export function foxchapel(Site) {
   for (const p of BRICK) s.root.add(sheet(p, 0.14, brick()));
   { const x = 108.5 + MID, z = -72.5; b.box('solid', 22, 8, 9, x, 4, z, { color: '#7d6d5b' }); b.box('shingle', 24, 0.4, 11.4, x, 8.3, z, { color: '#b9b6ae' }); s.walls.push([x - 11, z - 4.5, x + 11, z - 4.5], [x - 11, z + 4.5, x + 11, z + 4.5]); }
   for (const h of HEDGES) { hedge(b, hf, h.line, h.w, h.h, '#2f4a2b', 3, false, true); s.walls.push([...h.line[0], ...h.line[1]]); }
+  clipped(b, hf, LOWHEDGE, '#3a5a30'); s.walls.push([...LOWHEDGE.line[0], ...LOWHEDGE.line[1]]);
 
   // parking: rows of cars, and the food trucks at the end by the hill
   const ROOF = drawn(hf, RES, WARP), COL = ['#22262c', '#8f959b', '#dfe1e0', '#33415e', '#3b3f45', '#7c2b2b', '#b4b8bb', '#1a1c1f', '#5b6068', '#c9c5ba'], put = (x, z, ry, i) => { const y = ROOF(x + MID, z); car(b, x + MID, y + 0.06, z, ry, COL[(i * 7 + 3) % 10], i % 3 ? 1 : 0); s.walls.push([x + MID - 2.4 * Math.abs(Math.cos(ry)) - 5 * Math.abs(Math.sin(ry)), z - 5 * Math.abs(Math.cos(ry)) - 1, x + MID + 2.4 * Math.abs(Math.cos(ry)) + 5 * Math.abs(Math.sin(ry)), z + 5 * Math.abs(Math.cos(ry)) + 1]); };
