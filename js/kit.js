@@ -18,7 +18,7 @@ export const U = {
   uWin: { value: 0 },                // hut windows
   uFireI: { value: 0 },
   uFire: { value: new THREE.Vector3(0, -999, 0) },
-  uCourts: { value: Array.from({ length: MAX_COURTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // x, z, turned, on
+  uCourts: { value: Array.from({ length: MAX_COURTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // x, z, turned, 0 or 100 + how far it stands above the usual deck height
   uHut: { value: new THREE.Vector4(0, 0, 0, 0) },  // x, z, half width, half depth
   uTime: { value: 0 },
 };
@@ -33,11 +33,11 @@ vec3 siteLight(vec3 p, vec3 n){
     float s = 0.;
     for(int c=0;c<${MAX_COURTS};c++){
       vec4 C = uCourts[c]; if(C.w < .5) continue;
-      vec2 q = p.xz - C.xy; vec3 m = n; if(C.z > .5){ q = vec2(-q.y, q.x); m = vec3(-n.z, n.y, n.x); }
+      vec2 q = p.xz - C.xy; float up = p.y - (C.w - 100.); vec3 m = n; if(C.z > .5){ q = vec2(-q.y, q.x); m = vec3(-n.z, n.y, n.x); }
       vec2 o = max(abs(q) - vec2(15.2, 30.2), 0.); float od = length(o); if(od > 46.) continue;
-      float low = 1. - smoothstep(2.6, 5.2, p.y); float mask = mix(1., mix(.4,.24,low), smoothstep(0., .06, od)) * mix(1.,.16,smoothstep(3., 16., od)) * (1. - smoothstep(18., 46., od));
+      float low = 1. - smoothstep(2.6, 5.2, up); float mask = mix(1., mix(.4,.24,low), smoothstep(0., .06, od)) * mix(1.,.16,smoothstep(3., 16., od)) * (1. - smoothstep(18., 46., od));
       for(int i=0;i<6;i++){
-        vec3 L = vec3(i<3 ? -13.2 : 13.2, ${(DECK_H + 19.6).toFixed(2)}, float(i-(i<3?0:3)-1)*18.) - vec3(q.x, p.y, q.y);
+        vec3 L = vec3(i<3 ? -13.2 : 13.2, ${(DECK_H + 19.6).toFixed(2)}, float(i-(i<3?0:3)-1)*18.) - vec3(q.x, up, q.y);
         float d2 = dot(L,L) + 3.; vec3 l = L / sqrt(d2);
         s += mask * clamp(dot(m,l)*.88+.12,0.,1.) * smoothstep(.0,.5,l.y) * 430. / d2;
       }
@@ -86,6 +86,7 @@ export const SCHEMES = {
   foxmeadow: { name: 'Fox Meadow', court: '#4a639c', sur: '#5b9788', frame: '#1c2b25', board: '#33564a', skirt: '#33564a', only: 'foxmeadow' },
   tennaqua: { name: 'Tennaqua', court: '#50689e', sur: '#3a7a69', frame: '#1a1c1d', board: '#6f3d25', skirt: '#262b2e', only: 'tennaqua' },
   indiantrail: { name: 'Indian Trail', court: '#4a66a6', sur: '#3f9581', frame: '#1f2a28', board: '#2f6259', skirt: '#24292a', only: 'indiantrail' },
+  braeburn: { name: 'Brae Burn', court: '#50668c', sur: '#4a8470', frame: '#16181a', board: '#75472f', skirt: '#23292c', only: 'braeburn' },
 };
 let gritTex;
 export function courtDeckMaterial(scheme, planks = 55) {
@@ -142,7 +143,7 @@ export function courtDeckMaterial(scheme, planks = 55) {
       if(uLamp > .001){ vec3 V = normalize(vViewPosition), sp = vec3(0.);
         for(int c=0;c<${MAX_COURTS};c++){ vec4 C = uCourts[c]; if(C.w<.5) continue; vec2 q = abs(vWP.xz-C.xy); if((C.z>.5 ? max(q.x-30.,q.y-15.) : max(q.x-15.,q.y-30.))>.1) continue;
           for(int i=0;i<6;i++){ vec2 o = vec2(i<3?-13.2:13.2, float(i-(i<3?0:3)-1)*18.); if(C.z>.5) o = vec2(o.y,-o.x);
-            vec3 lw = vec3(C.x+o.x,${(DECK_H + 19.6).toFixed(2)},C.y+o.y)-vWP; float d2 = dot(lw,lw); vec3 l = (viewMatrix*vec4(lw/sqrt(d2),0.)).xyz; vec3 h = normalize(l+V);
+            vec3 lw = vec3(C.x+o.x,${(DECK_H + 19.6).toFixed(2)}+C.w-100.,C.y+o.y)-vWP; float d2 = dot(lw,lw); vec3 l = (viewMatrix*vec4(lw/sqrt(d2),0.)).xyz; vec3 h = normalize(l+V);
             sp += pow(max(dot(normal,h),0.),70.)*(.25+.75*pow(1.-max(dot(V,h),0.),3.))*60./d2; } }
         outgoingLight += vec3(1.,.93,.8)*sp*uLamp*.5*(1.-gSeam); }
       #include <opaque_fragment>`);
@@ -176,17 +177,17 @@ export function boardDeckMaterial(color = '#8a7762', dir = 1, frost = 0.0) {
 }
 
 /* -------------------------------------------------------------- material set */
-// rooms are lit by the pendant lamps that hang along the middle of the hut
-function roomMaterial(map) {
+// rooms are lit by the pendant lamps that hang along the middle of the hut. `day` adds the daylight of a room that is mostly windows
+export function roomMaterial(map, day = 0) {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, map });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL, vNl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position; vNl = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL, vNl;').replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL, vNl;' + (day ? ' uniform float uLamp;' : '')).replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 n = normalize(vNl); float cx = (floor(vL.x/8.)+.5)*8.; vec3 L = vec3(cx - vL.x, 7.2 - vL.y, -vL.z); float d2 = dot(L,L); float e = max(dot(n, L/sqrt(d2+.01)),0.);
         vec3 L2 = vec3(-vL.x, 7.2-vL.y, -vL.z); L2.x *= .35; float amb = 1./(1.+dot(L2,L2)/60.);
-        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.25)) * (vec3(1.,.80,.56)*(e*16./(d2+9.) + amb*.75) + vec3(.10,.07,.05)); }`);
+        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.25)) * (vec3(1.,.80,.56)*(e*16./(d2+9.) + amb*.75) + vec3(.10,.07,.05)${day ? ` + vec3(.98,1.,1.04)*${day.toFixed(2)}*(1.-uLamp)*(.86-.14*n.y)` : ''}); }`); if (day) s.uniforms.uLamp = U.uLamp;
   };
-  return m;
+  if (day) m.customProgramCacheKey = () => 'room' + day; return m;
 }
 let M;
 export function materials() {

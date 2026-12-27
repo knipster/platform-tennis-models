@@ -71,11 +71,14 @@ function dress(i) { // the four kits of court i, in the order of KITS
 const dot = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute float dark; varying vec2 u; varying float k; void main(){ u = uv*2.-1.; k = dark; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; varying float k; void main(){ float d = max(0., 1.-dot(u,u)); gl_FragColor = vec4(0.02,0.03,0.05, d*d*k); }' });
 const TR = 22, _m = new THREE.Matrix4(), _q = [0, 0, 0], _v = new THREE.Vector3(), _f = new THREE.Frustum(), _pose = new Float32Array(POSE);
 
+// a place on the court's own ruler, in the club
+const spot = (c, u, v) => c.turn ? [c.x + v, c.z - u] : [c.x + u, c.z + v];
+
 export class Club {
   // choices: one per court, each 'shuffle', 'none' or a point's id
   constructor(site, points, { choices = [], random = Math.random } = {}) {
     this.site = site; this.points = points; this.random = random; this.group = new THREE.Group(); this.time = 0; this.ease = 1; this.onchange = null; this.cast = site.courts.length === 1; // shadows on a court by itself
-    this.courts = site.courts.map((c, i) => ({ i, x: c.x, z: c.z, root: c.group, box: new THREE.Box3(new THREE.Vector3(c.x - 15, DECK_H, c.z - 30), new THREE.Vector3(c.x + 15, DECK_H + 9, c.z + 30)), choice: 'none', at: -1, next: -1, t: 0, walk: null, people: null, seen: -9, ball: new THREE.Vector3(), show: false }));
+    this.courts = site.courts.map((c, i) => ({ i, x: c.x, z: c.z, y: c.y ?? DECK_H, turn: !!c.turn, root: c.group, box: new THREE.Box3(new THREE.Vector3(c.x - (c.turn ? 30 : 15), c.y ?? DECK_H, c.z - (c.turn ? 15 : 30)), new THREE.Vector3(c.x + (c.turn ? 30 : 15), (c.y ?? DECK_H) + 9, c.z + (c.turn ? 15 : 30))), choice: 'none', at: -1, next: -1, t: 0, walk: null, people: null, seen: -9, ball: new THREE.Vector3(), show: false }));
     const n = this.courts.length, inst = (g, m, count) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; this.group.add(q); return q; };
     const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.dark = new THREE.InstancedBufferAttribute(new Float32Array(n * 5), 1); flat.setAttribute('dark', this.dark); this.blobs = inst(flat, dot(), n * 5); this.blobs.renderOrder = 1;
     this.balls = inst(new THREE.SphereGeometry(1, 14, 10), lit(new THREE.MeshStandardMaterial({ color: '#d8f03a', roughness: 0.9, emissive: '#8a9a10', emissiveIntensity: 0.25 })), n); this.balls.castShadow = this.cast;
@@ -133,22 +136,22 @@ export class Club {
   }
   person(c, b, w, cam, lens) {
     const i = b.order.indexOf(w), P = _pose; let s; if (c.walk) { sample(c.walk.players[w], c.walk.frames, c.t, P); s = c.walk.scale[w]; } else { sample(b.players[i].data, b.frames, c.t, P); s = b.players[i].scale; }
-    const x = c.x + P[I.pel], z = c.z + P[I.pel + 2], h = 6 * lens / Math.max(1, Math.hypot(cam.position.x - x, cam.position.y - DECK_H - 3, cam.position.z - z)), was = c.people?.[w].isFar ?? true, far = was ? h < 100 : h < 84, f = this.figure(c, w, far), p = c.people[w]; p.isFar = far; const o = far ? p.near : p.far; if (o) o.root.visible = false; f.root.visible = true;
+    const [x, z] = spot(c, P[I.pel], P[I.pel + 2]), h = 6 * lens / Math.max(1, Math.hypot(cam.position.x - x, cam.position.y - c.y - 3, cam.position.z - z)), was = c.people?.[w].isFar ?? true, far = was ? h < 100 : h < 84, f = this.figure(c, w, far), p = c.people[w]; p.isFar = far; const o = far ? p.near : p.far; if (o) o.root.visible = false; f.root.visible = true;
     if (f.s !== s) { f.s = s; f.head.scale.setScalar(s * 1.06); } f.pose(P); this.drawn[far ? 'far' : 'near']++; this.drawn.posed++;
-    const r = 1.15 + Math.hypot(P[I.footL] - P[I.footR], P[I.footL + 2] - P[I.footR + 2]) * 0.32, k = c.i * 5 + w; _m.makeScale(r, 1, r).setPosition(c.x + (P[I.pel] * 2 + P[I.footL] + P[I.footR]) / 4, DECK_H + 0.012, c.z + (P[I.pel + 2] * 2 + P[I.footL + 2] + P[I.footR + 2]) / 4); this.blobs.setMatrixAt(k, _m); this.dark.array[k] = 0.62;
+    const r = 1.15 + Math.hypot(P[I.footL] - P[I.footR], P[I.footL + 2] - P[I.footR + 2]) * 0.32, k = c.i * 5 + w, [bx, bz] = spot(c, (P[I.pel] * 2 + P[I.footL] + P[I.footR]) / 4, (P[I.pel + 2] * 2 + P[I.footL + 2] + P[I.footR + 2]) / 4); _m.makeScale(r, 1, r).setPosition(bx, c.y + 0.012, bz); this.blobs.setMatrixAt(k, _m); this.dark.array[k] = 0.62;
   }
   ballAt(c, b, t, q) { // in the server's hand before the toss, and between points once the old one has been picked up
     let d = null, n = 0; if (c.walk) { if (t < c.walk.T * 0.5 || c.walk.held < 0) { b.ball.at(b.ball.end, q); return t < c.walk.T * 0.5 ? 1 : 0; } d = c.walk.players[c.walk.held]; n = c.walk.frames; } else if (b.toss && t < b.toss.t) { d = b.players[b.held].data; n = b.frames; }
     if (d) { sample(d, n, t, _hold); q[0] = _hold[I.off]; q[1] = _hold[I.off + 1] + 0.12; q[2] = _hold[I.off + 2]; } else b.ball.at(clamp(t, b.ball.start, b.ball.end), q); return 1;
   }
   ball(c, b, cam) {
-    const on = this.ballAt(c, b, c.t, _q), x = c.x + _q[0], y = DECK_H + _q[1], z = c.z + _q[2]; c.ball.set(x, y, z); const far = clamp(cam.position.distanceTo(_v.set(x, y, z)) / 24, 1, 2), r = R * far * on; _m.makeScale(r, r, r).setPosition(x, y, z); this.balls.setMatrixAt(c.i, _m);
-    const h = Math.max(0, _q[1]), s = (0.17 + h * 0.022) * on, k = c.i * 5 + 4; _m.makeScale(s, 1, s).setPosition(x, DECK_H + 0.014, z); this.blobs.setMatrixAt(k, _m); this.dark.array[k] = 0.75 / (1 + h * 0.13); this.dirty = true;
-    const live = !c.walk && c.t > b.ball.start && c.t < b.ball.end + 0.35; if (!live && !c.trailed) return; c.trailed = live; for (let j = 0; j < TR; j++) { const t = c.t - (j + 1) * 0.013, go = live && t > b.ball.start && t < b.ball.end; if (go) b.ball.at(t, _q); const a = go ? R * far * 0.9 * (1 - (j + 1) / (TR + 1)) : 0; _m.makeScale(a, a, a).setPosition(c.x + _q[0], DECK_H + _q[1], c.z + _q[2]); this.trail.setMatrixAt(c.i * TR + j, _m); }
+    const on = this.ballAt(c, b, c.t, _q), [x, z] = spot(c, _q[0], _q[2]), y = c.y + _q[1]; c.ball.set(x, y, z); const far = clamp(cam.position.distanceTo(_v.set(x, y, z)) / 24, 1, 2), r = R * far * on; _m.makeScale(r, r, r).setPosition(x, y, z); this.balls.setMatrixAt(c.i, _m);
+    const h = Math.max(0, _q[1]), s = (0.17 + h * 0.022) * on, k = c.i * 5 + 4; _m.makeScale(s, 1, s).setPosition(x, c.y + 0.014, z); this.blobs.setMatrixAt(k, _m); this.dark.array[k] = 0.75 / (1 + h * 0.13); this.dirty = true;
+    const live = !c.walk && c.t > b.ball.start && c.t < b.ball.end + 0.35; if (!live && !c.trailed) return; c.trailed = live; for (let j = 0; j < TR; j++) { const t = c.t - (j + 1) * 0.013, go = live && t > b.ball.start && t < b.ball.end; if (go) b.ball.at(t, _q); const [tx, tz] = spot(c, _q[0], _q[2]), a = go ? R * far * 0.9 * (1 - (j + 1) / (TR + 1)) : 0; _m.makeScale(a, a, a).setPosition(tx, c.y + _q[1], tz); this.trail.setMatrixAt(c.i * TR + j, _m); }
   }
   // a big number over each court, for choosing by. active: the court being changed
   labels(on, active = -1) {
-    if (on && !this.tags) { this.tags = this.courts.map((c) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: textPlate(String(c.i + 1), { w: 128, h: 128, bg: '#0d1b16', font: '700 104px "Barlow Condensed", "Arial Narrow", sans-serif' }), depthTest: false, transparent: true, toneMapped: false, sizeAttenuation: false, fog: false })); m.position.set(c.x, DECK_H + 9, c.z); m.renderOrder = 22; m.userData.play = 1; this.group.add(m); return m; }); }
+    if (on && !this.tags) { this.tags = this.courts.map((c) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: textPlate(String(c.i + 1), { w: 128, h: 128, bg: '#0d1b16', font: '700 104px "Barlow Condensed", "Arial Narrow", sans-serif' }), depthTest: false, transparent: true, toneMapped: false, sizeAttenuation: false, fog: false })); m.position.set(c.x, c.y + 9, c.z); m.renderOrder = 22; m.userData.play = 1; this.group.add(m); return m; }); }
     this.tags?.forEach((m, i) => { m.visible = on; const k = i === active ? 0.074 : 0.056; m.scale.set(k, k, 1); m.material.color.set(i === active ? '#e4ff4d' : '#ffffff'); });
   }
   dispose() { this.tags?.forEach(m => { m.material.map.dispose(); m.material.dispose(); }); for (const c of this.courts) c.people?.forEach(p => { for (const k of ['near', 'far']) if (p[k]) { p[k].dispose(); p[k].root.removeFromParent(); } }); this.group.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.material.dispose(); o.dispose(); } }); this.group.removeFromParent(); }
