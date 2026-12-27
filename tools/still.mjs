@@ -1,0 +1,10 @@
+// One large picture of a point at a club, drawn in tiles so it can be bigger than the graphics card allows.
+// node tools/still.mjs out.png WxH@ss scene time point seconds x,y,z,tx,ty,tz,fov [more views, saved as out-2.png and so on]
+import { createCanvas, ImageData } from '@napi-rs/canvas'; import fs from 'node:fs'; import { makeRenderer, grab } from './render.mjs';
+const { View } = await import('../site/js/view.js'), { TIMES } = await import('../site/js/nature.js');
+const [out, size, id, time, point, sec, ...views] = process.argv.slice(2), [wh, s = 1] = size.split('@'), ss = +s, [W, H] = wh.split('x').map(Number), n = Math.ceil(Math.max(W, H) * ss / 2000), tw = Math.ceil(W * ss / n), th = Math.ceil(H * ss / n);
+const r = makeRenderer(tw, th), v = new View(r, { shadow: 4096 }); v.random = () => 0.37; v.load(id); const c = v.club.courts[0]; v.sky.set(TIMES[time] ?? +time);
+views.forEach((q, i) => { const p = q.split(',').map(Number), at = +(p[7] ?? sec); v.club.start(c, v.club.points.findIndex(o => o.id === point), at); v.club.ready(true); v.look(p.slice(0, 3), p.slice(3, 6), p[6] || 50); const full = createCanvas(tw * n, th * n), g = full.getContext('2d');
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { v.size(W, H, H * ss); v.cam.setViewOffset(tw * n, th * n, x * tw, y * th, tw, th); v.cam.updateProjectionMatrix(); v.tick(0, 4.2); v.render(); const b = grab(r, tw, th), d = new Uint8ClampedArray(b.length), row = tw * 4; for (let j = 0; j < th; j++) d.set(b.subarray((th - 1 - j) * row, (th - j) * row), j * row); for (let j = 3; j < d.length; j += 4) d[j] = 255; const t = createCanvas(tw, th); t.getContext('2d').putImageData(new ImageData(d, tw, th), 0, 0); g.drawImage(t, x * tw, y * th); }
+  v.cam.clearViewOffset(); const o = createCanvas(W, H), k = o.getContext('2d'); k.imageSmoothingEnabled = true; k.imageSmoothingQuality = 'high'; k.drawImage(full, 0, 0, W, H); const name = i ? out.replace(/(\.\w+)$/, `-${i + 1}$1`) : out; fs.writeFileSync(name, name.endsWith('.png') ? o.toBuffer('image/png') : o.toBuffer('image/jpeg', 92)); console.log(name, 'err', r.gl_?.getError()); });
+process.exit(0);

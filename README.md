@@ -17,6 +17,7 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 | `#four` | Four courts round a hut, decking and firepit |
 | `#six` | Six courts joined by raised walkways |
 | `#roxbury` | A real club: Roxbury Swim and Tennis Club in Stamford, CT, with its four stepped paddle courts |
+| `#foxmeadow` | A real club: Fox Meadow Tennis Club in Scarsdale, NY, with nine paddle courts and wooden stands beside court 1 |
 | `#fly-by` | The fly-by of the four-court club |
 | `#point` | Four players play a ten-shot point, with seven cameras, slow motion and the ball's flight |
 
@@ -39,11 +40,15 @@ These come from the `platform-tennis-images` repo:
 
 The court, net, line and screen figures were also checked against Rule 1 of the APTA rules in December 2026.
 
-The club layouts, hut sizes and styles, decking, firepit, furniture and landscape were designed for this project. They are not copies of real places, with one exception.
+The club layouts, hut sizes and styles, decking, firepit, furniture and landscape were designed for this project. They are not copies of real places, with two exceptions.
 
 Roxbury is laid out from measurements of a satellite view, with heights from a second, slanted view and details from public photos. [docs/ROXBURY.md](docs/ROXBURY.md) says what is measured, what is read from pictures and what is a guess. The project isn't connected with the club.
 
 ![Roxbury from the air](previews/roxbury.jpg)
+
+Fox Meadow is laid out from three satellite views solved together, with details from public photos. [docs/FOX_MEADOW.md](docs/FOX_MEADOW.md) says what is measured, what is read from pictures and what is a guess. The project isn't connected with the club.
+
+![A point on court 1 at Fox Meadow](previews/fox-meadow.jpg)
 
 ## The point
 
@@ -61,6 +66,7 @@ PaddleClip and CharitiesClip were measured from video. The ball and the players'
 - `site/js/court.js` builds the court, `hut.js` the huts, `props.js` the firepit and furniture, `nature.js` the sky, snow, trees and fire
 - `site/js/scenes.js` lays out each place and holds the fly-by route
 - `site/js/roxbury.js` is the plan of Roxbury in feet, its clubhouse, tennis and pickleball. `summer.js` makes what a green place on a slope needs: ground from a list of heights, lawn, rock, paths, dry stone walls and leafy trees
+- `site/js/foxmeadow.js` is the plan of Fox Meadow in feet and its clubhouse. `winter.js` makes what a snowy real place needs: plowed parking, fieldstone, clapboard, hedges, wooden stands and the people in them
 - `site/js/kit.js` holds the materials and lighting, and `textures.js` makes every texture in code
 - `site/lib/` is three.js 0.187.0, under its own MIT licence
 - `tools/clubtest.mjs` plays ten minutes on six courts and checks the shuffle and the walks between points

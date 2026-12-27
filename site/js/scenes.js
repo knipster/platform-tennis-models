@@ -6,13 +6,14 @@ import { createCottage, createPavilion } from './hut.js';
 import * as N from './nature.js';
 import * as P from './props.js';
 import { roxbury } from './roxbury.js';
+import { foxmeadow } from './foxmeadow.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), H = DECK_H;
 
 export class Site {
   constructor() { this.root = new THREE.Group(); this.courts = []; this.lampPts = []; this.warmPts = []; this.b = new Batch(); this.solids = []; this.paths = []; this.floors = []; this.ramps = []; this.walls = []; this.smokes = []; U.uCourts.value.forEach(v => v.set(0, 0, 0, 0)); U.uHut.value.set(0, 0, 0, 0); U.uFire.value.set(0, -999, 0); }
   court(x, z, o = {}) {
-    const c = createCourt(o), i = this.courts.length; c.group.position.set(x, H, z); this.root.add(c.group); this.courts.push(c); c.x = x; c.z = z; if (i < MAX_COURTS) U.uCourts.value[i].set(x, z, 0, 1);
+    const c = createCourt(o), i = this.courts.length; c.group.position.set(x, H, z); this.root.add(c.group); this.courts.push(c); c.x = x; c.z = z; const lit = this.courts.filter(q => q.lamps.length).length; if (c.lamps.length && lit <= MAX_COURTS) U.uCourts.value[lit - 1].set(x, z, 0, 1);
     c.lamps.forEach(p => this.lampPts.push(p.clone().add(c.group.position))); this.solids.push([x, z, 15.3, 30.3]); this.floors.push([x - 15.4, z - 30.4, x + 15.4, z + 30.4, H]);
     // walls for walking: screens with a gap at each door, and the net
     for (const s of [-1, 1]) { this.walls.push([x - 15.2, z + s * 30.2, x + 15.2, z + s * 30.2]); const X = x + s * 15.2; if ((o.doors || ['+x', '-x']).includes(s > 0 ? '+x' : '-x')) this.walls.push([X, z - 30.2, X, z - 1.8], [X, z + 1.8, X, z + 30.2]); else this.walls.push([X, z - 30.2, X, z + 30.2]); }
@@ -131,6 +132,7 @@ export const SCENES = {
   four: { title: 'Four courts', kind: 'Scene', blurb: 'Hut, decking and firepit in the middle', make: four },
   six: { title: 'Six courts', kind: 'Scene', blurb: 'Two rows joined by raised walkways', make: six },
   roxbury: { title: 'Roxbury', kind: 'Real club', blurb: 'Roxbury Swim and Tennis Club in Stamford, CT, modeled from a satellite view', make: () => roxbury(Site) },
+  foxmeadow: { title: 'Fox Meadow', kind: 'Real club', blurb: 'Fox Meadow Tennis Club in Scarsdale, NY, in winter, modeled from satellite views', make: () => foxmeadow(Site) },
 };
 /* fly-by of the four courts: camera and look-at points with times in seconds */
 export const FLY = {

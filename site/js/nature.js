@@ -141,19 +141,20 @@ function treeKit() {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   }, { key: 'needles' }));
   const tw = lit(new THREE.MeshStandardMaterial({ map: TX.twigs(), alphaTest: 0.22, side: THREE.DoubleSide, roughness: 1 }), Object.assign((s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }, { key: 'needles' }));
+  const airy = tw.clone(); airy.alphaHash = true; airy.onBeforeCompile = tw.onBeforeCompile; airy.customProgramCacheKey = tw.customProgramCacheKey; // lets the sky through fine twigs that are far away
   const trunk = new THREE.CylinderGeometry(0.003, 0.0125, 0.95, 7, 1, true).translate(0, 0.44, 0); trunk.setAttribute('color', new THREE.Float32BufferAttribute(new Array(trunk.attributes.position.count * 3).fill(0).map((_, i) => [0.2, 0.15, 0.12][i % 3]), 3));
-  return TREE = { needles, tw, trunk, near: [spruceGeo(3, 27, 10), spruceGeo(8, 24, 11)], far: [spruceGeo(5, 14, 7)], maple: [mapleGeo(4), mapleGeo(11)] };
+  return TREE = { needles, tw, airy, trunk, near: [spruceGeo(3, 27, 10), spruceGeo(8, 24, 11)], far: [spruceGeo(5, 14, 7)], maple: [mapleGeo(4), mapleGeo(11)] };
 }
 /* keep: test(x,z) true where a tree may stand */
-export function createTrees({ hf, ok, seed = 5, near = 70, far = 170, maples = 16, rIn = 60, rMid = 190, rOut = 430, plant = [] }) {
+export function createTrees({ hf, ok, seed = 5, near = 70, far = 170, maples = 16, rIn = 60, rMid = 190, rOut = 430, plant = [], bare = [], airy = false }) {
   const K = treeKit(), G = new THREE.Group(), r = TX.rng(seed), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), S = new THREE.Vector3(), V = new THREE.Vector3(), col = new THREE.Color(), placed = [];
   const spot = (a, b, gap) => { for (let i = 0; i < 60; i++) { const A = r() * Math.PI * 2, R = Math.sqrt(a * a + r() * (b * b - a * a)), x = Math.cos(A) * R, z = Math.sin(A) * R; if (!ok(x, z) || placed.some(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < gap * gap)) continue; placed.push([x, z]); return [x, z]; } return null; };
   const inst = (geos, mats, list, cast) => { geos.forEach((g, gi) => { const m = new THREE.InstancedMesh(g, mats[gi], list.length); list.forEach((t, i) => { S.set(t.w, t.h, t.w); m.setMatrixAt(i, M.compose(V.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.a), S)); if (mats[gi] === K.needles) m.setColorAt(i, col.setHSL(0.36 + (t.s - 0.5) * 0.08, 0.10, 0.66 + t.s * 0.26)); }); m.castShadow = cast; m.receiveShadow = false; m.frustumCulled = false; G.add(m); }); };
   const mk = (p, h) => ({ x: p[0], z: p[1], y: hf(p[0], p[1]) - 0.4, h, w: h * (0.86 + r() * 0.34), a: r() * 7, s: r() });
-  const A = plant.map(p => mk(p, p[2])); plant.forEach(p => placed.push(p)); for (let i = 0; i < near; i++) { const p = spot(rIn, rMid, 11); if (p) A.push(mk(p, 26 + r() * 32)); }
+  const A = plant.map(p => mk(p, p[2])); plant.concat(bare).forEach(p => placed.push(p)); for (let i = 0; i < near; i++) { const p = spot(rIn, rMid, 11); if (p) A.push(mk(p, 26 + r() * 32)); }
   const B = []; for (let i = 0; i < far; i++) { const p = spot(rMid * 0.8, rOut, 9); if (p) B.push(mk(p, 38 + r() * 34)); }
-  const C = []; for (let i = 0; i < maples; i++) { const p = spot(rIn * 0.95, rMid * 1.1, 14); if (p) C.push(mk(p, 34 + r() * 20)); }
-  for (const v of [0, 1]) { inst([K.near[v], K.trunk], [K.needles, materials().solid], A.filter((_, i) => i % 2 === v), true); inst([K.maple[v].wood, K.maple[v].twigs], [materials().solid, K.tw], C.filter((_, i) => i % 2 === v), true); }
+  const C = bare.map(p => mk(p, p[2])); for (let i = 0; i < maples; i++) { const p = spot(rIn * 0.95, rMid * 1.1, 14); if (p) C.push(mk(p, 34 + r() * 20)); }
+  for (const v of [0, 1]) { inst([K.near[v], K.trunk], [K.needles, materials().solid], A.filter((_, i) => i % 2 === v), true); inst([K.maple[v].wood, K.maple[v].twigs], [materials().solid, airy ? K.airy : K.tw], C.filter((_, i) => i % 2 === v), true); }
   inst([K.far[0]], [K.needles], B, false); return G;
 }
 // distant wooded ridge

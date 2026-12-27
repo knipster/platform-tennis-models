@@ -17,7 +17,7 @@ export class View {
   load(id) {
     if (this.site) { if (this.club) { this.picks[this.id] = this.club.choices; this.club.dispose(); this.club = null; } this.plays.forEach(p => p.dispose()); this.plays = []; this.scene.remove(this.site.root); this.dispose(this.site.root); }
     this.id = id; const s = this.site = SCENES[id].make(); this.scene.add(s.root); this.sky.bounce = s.bounce || null; this.sky.bearing = s.bearing || null; [this.scene.fog.near, this.scene.fog.far] = s.haze || [170, 760]; const c = this.sky.sun.shadow.camera; c.left = c.bottom = -s.reach; c.right = c.top = s.reach; c.updateProjectionMatrix(); this.sky.sun.target.position.copy(s.target).setY(4); if (this.sky.t >= 0) { this.sky.envT = -9; this.sky.set(this.sky.t); } this.target.copy(s.target); this.scale(); this.playT = 0;
-    if (s.courts.length) { this.club = new Club(s, POINTS, { choices: this.picks[id] || (s.courts.length === 1 ? ['none'] : []), random: this.random }); s.root.add(this.club.group); } this.setPlayers(false); return s;
+    if (s.courts.length) { this.club = new Club(s, POINTS, { choices: this.picks[id] || s.opens || (s.courts.length === 1 ? ['none'] : []), random: this.random }); s.root.add(this.club.group); } this.setPlayers(false); return s;
   }
   // watching one point on the single court, with its own clock. Otherwise the courts play what they are set to, in club.js
   setPlayers(on) {
