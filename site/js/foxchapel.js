@@ -70,9 +70,9 @@ function boards(s, f, rects, y, { color = REDWOOD, dir = 1, over, skirt = '#4a37
     const nx = Math.max(1, Math.round((x1 - x0) / 9)), nz = Math.max(1, Math.round((z1 - z0) / 9)); for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) { const x = x0 + 0.4 + (x1 - x0 - 0.8) * i / nx, z = z0 + 0.4 + (z1 - z0 - 0.8) * j / nz, h = f.hf(x, z); if (y - h > 1.2) f.b.box('wood', 0.5, y - h, 0.5, x, (y + h) / 2 - 0.5, z, { color: '#5d4a3d', flat: 1 }); } }
   const m = new THREE.Mesh(g.geometries().solid, boardDeckMaterial(color, dir, 0, f.yaw)); m.applyMatrix4(f.m); m.receiveShadow = m.castShadow = true; s.root.add(m);
 }
-function chainLink(s, line, h, y = 0, { color = '#1f2b27', gap = 10 } = {}) { // black mesh on posts
-  const b = s.b, k = { color }; for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [cx, cz] = line[i], L = Math.hypot(cx - ax, cz - az), n = Math.max(1, Math.round(L / gap)), run = L / n; s.walls.push([ax, az, cx, cz]); b.bar('metal', [ax, y + h, az], [cx, y + h, cz], 0.14, 0.14, k); b.bar('metal', [ax, y + 0.2, az], [cx, y + 0.2, cz], 0.08, 0.08, k);
-    for (let j = 0; j <= n; j++) { const p = (t) => [ax + (cx - ax) * t, az + (cz - az) * t], a = p(j / n); if (j < n || i === line.length - 1) b.rod('metal', [a[0], y - 0.6, a[1]], [a[0], y + h, a[1]], 0.11, { seg: 6, ...k }); if (j === n) continue; const c = p((j + 1) / n); s.wire.poly('wire', [[a[0], y + 0.1, a[1]], [c[0], y + 0.1, c[1]], [c[0], y + h, c[1]], [a[0], y + h, a[1]]], { uv: (v) => [(Math.hypot(v[0] - a[0], v[2] - a[1]) > run / 2 ? run : 0) / 1.6, v[1] / 1.6] }); } }
+function chainLink(s, line, h, y = 0, { color = '#1f2b27', gap = 10, mesh = true } = {}) { // black mesh on posts, or only the frame, which you can step through
+  const b = s.b, k = { color }; for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [cx, cz] = line[i], L = Math.hypot(cx - ax, cz - az), n = Math.max(1, Math.round(L / gap)), run = L / n; if (mesh) s.walls.push([ax, az, cx, cz]); b.bar('metal', [ax, y + h, az], [cx, y + h, cz], 0.14, 0.14, k); b.bar('metal', [ax, y + 0.2, az], [cx, y + 0.2, cz], 0.08, 0.08, k);
+    for (let j = 0; j <= n; j++) { const p = (t) => [ax + (cx - ax) * t, az + (cz - az) * t], a = p(j / n); if (j < n || i === line.length - 1) b.rod('metal', [a[0], y - 0.6, a[1]], [a[0], y + h, a[1]], 0.11, { seg: 6, ...k }); if (j === n || !mesh) continue; const c = p((j + 1) / n); s.wire.poly('wire', [[a[0], y + 0.1, a[1]], [c[0], y + 0.1, c[1]], [c[0], y + h, c[1]], [a[0], y + h, a[1]]], { uv: (v) => [(Math.hypot(v[0] - a[0], v[2] - a[1]) > run / 2 ? run : 0) / 1.6, v[1] / 1.6] }); } }
 }
 // a level sheet with court lines painted on it, so that they hold from far away. list: { x, z, lines, w, color, fill: [x0, z0, x1, z1, color] }
 function painted(s, poly, y, color, list, px = 8) {
@@ -219,9 +219,9 @@ export function foxchapel(Site) {
 
   paddleHut(s); hillside(s); championship(s); grounds(s);
 
-  // the tennis courts, put away for the winter: posts but no nets
+  // the tennis courts, put away for the winter: posts but no nets. Round the temporary courts the club takes the mesh off the fence for the spectators and leaves the frame
   TENNIS.forEach(({ poly, courts }, i) => { painted(s, poly, 0, '#5d7a70', (i ? courts : E([[0, 0], [51.2, 0]])).map(([x, z]) => ({ x, z, lines: TENNISLINES, w: 0.33, color: '#dde1dc' }))); if (i) for (const [x, z] of courts) for (const e of [-1, 1]) b.rod('metal', [x + e * 21, 0, z], [x + e * 21, 3.5, z], 0.13, { color: '#1d2b25' });
-    const P0 = poly.map(p => [...p]); if (i) chainLink(s, [...P0, P0[0]], 10); else { const [x0, x1, z0, z1] = [-31 + MID, 81 + MID, -62, 59]; chainLink(s, [[x0, -30], [x0, z0], [x1, z0], [x1, z1], [18 + MID, z1]], 10); chainLink(s, [[x0, -20], [x0, z1], [8 + MID, z1]], 10); } });
+    const P0 = poly.map(p => [...p]); if (i) chainLink(s, [...P0, P0[0]], 10); else { const [x0, x1, z0, z1] = [-31 + MID, 81 + MID, -62, 59]; chainLink(s, [[x0, -30], [x0, z0], [x1, z0], [x1, z1], [18 + MID, z1]], 10, 0, { mesh: false }); chainLink(s, [[x0, -20], [x0, z1], [8 + MID, z1]], 10, 0, { mesh: false }); } });
   { const x = 199 + MID, z = 108.5; painted(s, PICKLE, 0.42, '#4b8a78', [{ x, z, fill: [-10, -22, 10, 22, '#6a5a95'], lines: [[-10, -22, -10, 22], [10, -22, 10, 22], [-10, -22, 10, -22], [-10, 22, 10, 22], [-10, -7, 10, -7], [-10, 7, 10, 7], [0, -22, 0, -7], [0, 7, 0, 22]], w: 0.2, color: '#e4e6e2' }]); for (const e of [-1, 1]) b.rod('metal', [x + e * 11, 0.4, z], [x + e * 11, 3.4, z], 0.1, { color: '#22282a' }); chainLink(s, [...PICKLE, PICKLE[0]], 6, 0.4); }
   for (const p of BRICK) s.root.add(sheet(p, 0.14, brick()));
   { const x = 108.5 + MID, z = -72.5; b.box('solid', 22, 8, 9, x, 4, z, { color: '#7d6d5b' }); b.box('shingle', 24, 0.4, 11.4, x, 8.3, z, { color: '#b9b6ae' }); s.walls.push([x - 11, z - 4.5, x + 11, z - 4.5], [x - 11, z + 4.5, x + 11, z + 4.5]); }

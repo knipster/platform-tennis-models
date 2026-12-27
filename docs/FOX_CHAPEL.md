@@ -34,6 +34,8 @@ Heights are above the tennis courts. The top courts stand 28 ft up. No public so
 
 A court's number is its place in `COURTS`, then in `TEMP`, so changing the order there renumbers them.
 
+The mesh is off the tennis fence round the temporary courts, and only its frame stands, as the club does it for the spectators. You can step through the frame. The other tennis courts keep their mesh. In the code that is `mesh: false` in `chainLink()`.
+
 ## The season
 
 The Nationals are played in March: [March 17 to 20 in 2005](https://platformtennishalloffame.org/event/2005-national-championships/) at this club, and early March in later years. So the trees are bare, the lawns are still tan, the tennis nets are down and the pools are covered. There is no snow, to let the brick paths and the tennis courts show.
