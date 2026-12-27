@@ -33,7 +33,7 @@ const COURTS = [
   { p: [-426, -27.8], y: 18.4, yaw: -32, doors: ['-x'], deck: ['-x'] }, { p: [-455, -53.9], y: 21, yaw: -32, doors: ['+x', '-x'], deck: ['+x', '-x'] }, { p: [-475.3, -128.6], y: 21.9, yaw: 70.5, doors: ['-x'], deck: ['-x'] },
   { p: [-563.4, -113.6], y: 28, yaw: 73, doors: ['+x'], deck: ['+x'] }, { p: [-550.9, -152.2], y: 28, yaw: 73, doors: ['-x'], deck: ['-x'] }].map(c => ({ ...c, p: E([c.p])[0], yaw: c.yaw * RAD }));
 // the three championship courts, on the surface of the two tennis courts by the terrace
-const TEMP = [-11, 25, 61].map(x => [x + MID, 12]), STAGE = { x0: -26.5 + MID, x1: 76.5 + MID, z0: -27.6, z1: -18.4 };
+const TEMP = [-11, 25, 61].map(x => [x + MID, 12]), STAGE = { x0: -26.5 + MID, x1: 76.5 + MID, z0: -37.5, z1: -18.4 };
 const HUT = { x: -510.2 + MID, z: -93, yaw: -25.6 * RAD, X: 11.4, Z: 13.6, up: 28, low: 19.6 };
 const TENNIS = [ // the pads, and the middle of each court on them. The three temporary courts cover the first pad
   { poly: [[-31, -62], [81, -62], [81, 59], [-31, 59]], courts: [], gates: [[-31, -20], [81, 0]] }, { poly: [[95, -62], [157, -62], [157, 59], [95, 59]], courts: [[126.7, 0]] },
@@ -189,11 +189,37 @@ function onTheHill(s) {
   all.sort((p, q) => Math.floor((p[0] + 40) / 14) - Math.floor((q[0] + 40) / 14) || p[1] - q[1]); const people = all.map(([x, z]) => { const face = Math.atan2(25 - x, 12 - z) + (r() - 0.5) * 0.5; return { at: [x + MID, s.hf(x + MID, z) + 0.02, z], face, look: face + (r() - 0.5) * 0.7, coat: r() * 6 | 0, s: 0.95 + r() * 0.1 }; });
   for (let i = 0; i < people.length; i += 7) s.root.add(crowd(people.slice(i, i + 7), 26)); s.fans = people.length;
 }
+// The deck along the north ends of the temporary courts, as photographed while it went up: panels of old court deck, green and purple, on posts and braces of new lumber,
+// with a lumber rail and one flight of steps beside the corner of court 6. The rail across the end by the steps wasn't up yet, so that one is a guess
+const GREEN = '#4c856b', PURPLE = '#5d5566', PINE = { color: '#cdb46e', flat: 1 };
+function eventDeck(s, S) {
+  const b = s.b, D = (S.z1 - S.z0) / 3, X = [S.x0, S.x0 + 30.6, S.x0 + 61.2, S.x1], row = (i) => [S.z1 - D * (i + 1), S.z1 - D * i], pads = [[GREEN, []], [PURPLE, []]];
+  [[0, 1, 0], [1, 0, 0], [0, 0, 1]].forEach((r, i) => r.forEach((k, j) => pads[k][1].push([X[j], row(i)[0], X[j + 1], row(i)[1]])));
+  for (const [color, list] of pads) { const q = new Batch(); for (const [x0, z0, x1, z1] of list) q.box('solid', x1 - x0 - 0.05, 0.12, z1 - z0 - 0.05, (x0 + x1) / 2, H - 0.06, (z0 + z1) / 2, { skip: ['-y'] }); const m = new THREE.Mesh(q.geometries().solid, boardDeckMaterial(color, 0, 0)); m.receiveShadow = m.castShadow = true; s.root.add(m); }
+  s.floors.push([S.x0, S.z0, S.x1, S.z1, H]); s.solids.push([(S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2, (S.x1 - S.x0) / 2, (S.z1 - S.z0) / 2]);
+  // the frame under it: steel and lumber edges, posts on plywood pads, braces
+  const y = H - 0.55, L = S.x1 - S.x0, cx = (S.x0 + S.x1) / 2, steel = { color: '#8d9491' }; b.box('wood', L, 0.78, 0.13, cx, y, S.z0 + 0.07, PINE); for (const x of [S.x0 + 0.07, S.x1 - 0.07]) { b.box('wood', 0.13, 0.78, D, x, y, S.z0 + D / 2, PINE); b.box('solid', 0.13, 0.62, D * 2, x, y + 0.05, S.z1 - D, steel); }
+  b.box('solid', L - 0.3, 0.05, S.z1 - S.z0 - 0.3, cx, H - 0.16, (S.z0 + S.z1) / 2, { color: '#1d2321' }); for (let i = 0; i <= 10; i++) { const x = S.x0 + 1.4 + i * (L - 2.8) / 10; b.box('wood', 0.16, 0.7, S.z1 - S.z0 - 0.5, x, y - 0.08, (S.z0 + S.z1) / 2, PINE);
+    for (const o of [1.5, 10, 17]) { const z = S.z0 + o; b.box('wood', 0.46, H - 0.9, 0.46, x, (H - 0.9) / 2, z, PINE); b.box('wood', 2.2, 0.08, 2.2, x, 0.06, z, { color: '#b98d58', flat: 1 }); } if (i % 5 === 0) { b.bar('wood', [x - 0.3, 0.3, S.z0 + 0.6], [x - 0.3, H - 1, S.z0 + 10], 0.13, 0.3, PINE); b.bar('wood', [x + 0.3, H - 1.1, S.z0 + 9], [x + 0.3, H - 1.5, S.z1 - 0.8], 0.13, 0.3, PINE); } else b.bar('wood', [x, 0.4, S.z0 + 1.5], [x + L / 10 - 0.3, H - 1.1, S.z0 + 1.5], 0.13, 0.3, PINE); }
+  // rails: a board at the top, one at the foot, on posts outside the edge
+  const w = 5.7, fence = (ax, az, cx, cz, nx, nz, skip) => { const l = Math.hypot(cx - ax, cz - az), n = Math.max(1, Math.round(l / 8)); for (let i = 0; i <= n - (skip ? 1 : 0); i++) { const t = i / n; b.box('wood', 0.3, 4.3, 0.3, ax + (cx - ax) * t + nx * 0.15, H + 1.35, az + (cz - az) * t + nz * 0.15, PINE); } for (const h of [3.3, 0.45]) b.bar('wood', [ax - nx * 0.07, H + h, az - nz * 0.07], [cx - nx * 0.07, H + h, cz - nz * 0.07], 0.13, 0.32, PINE); s.walls.push([ax, az, cx, cz]); };
+  fence(S.x0, S.z0, S.x1, S.z0, 0, -1); fence(S.x1, S.z0, S.x1, S.z1, 1, 0); fence(S.x0, S.z0, S.x0, S.z1 - w, -1, 0, true);
+  // the steps: four treads on open stringers, three sloping boards on each side
+  const r = H / 5, d = 0.92, R = d * 4 + 0.3, z0 = S.z1 - w, x = S.x0; b.box('wood', 0.13, 0.7, w - 0.3, x - 0.07, H - 0.4, z0 + w / 2, PINE); for (let i = 1; i < 5; i++) { b.box('wood', d + 0.1, 0.13, w - 0.4, x - d * (i - 0.5), H - r * i - 0.06, z0 + w / 2, PINE); }
+  for (const z of [z0 + 0.4, z0 + w / 3, z0 + w * 2 / 3, z0 + w - 0.4]) for (let i = 1; i < 5; i++) { const h = H - r * i - 0.13; b.box('wood', d, Math.min(h, 1.15), 0.13, x - d * (i - 0.5), h - Math.min(h, 1.15) / 2, z, PINE); }
+  for (const z of [z0 + 0.05, S.z1 - 0.1]) { b.box('wood', 0.34, 3.7, 0.34, x - R, 1.85, z, PINE); if (z < z0 + 1) b.box('wood', 0.34, H + 4.2, 0.34, x - 0.17, (H + 4.2) / 2, z, PINE); for (const k of [3.7, 2.4, 1.1]) b.bar('wood', [x - 0.2, H + k, z], [x - R, k - 0.3, z], 0.13, 0.34, PINE); s.walls.push([x - R, z, x, z]); }
+  s.ramps.push([x - R, z0, x, S.z1, 'x', 0, H]);
+}
+// black sheeting hung round the open sides of the temporary courts, from the deck to the ground
+function tarps(s, line) {
+  const P = [], I = []; for (let q = 1; q < line.length; q++) { const [ax, az] = line[q - 1], [bx, bz] = line[q], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L, n = Math.round(L / 0.5);
+    for (let k = 0; k <= n; k++) { const t = L * k / n, x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; for (let j = 0; j < 4; j++) { const f = j / 3, o = (N.vnoise(t * 0.55 + q * 9, 2 + f * 0.7) - 0.4) * 0.62 * f * (k && k < n ? 1 : 0); const hang = j ? 0 : (N.vnoise(t * 0.4, q) - 0.5) * 0.12; P.push(x + nx * o, (H - 0.35) * (1 - f) + 0.05 + hang, z + nz * o); if (k < n && j < 3) { const c = P.length / 3 - 1; I.push(c, c + 1, c + 4, c + 1, c + 5, c + 4); } } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); s.b.add('solid', g, null, '#0f1113');
+}
 function championship(s) {
   const b = s.b, S = STAGE, [a, m, c] = TEMP.map(p => p[0]), walks = [[a + 15.3, S.z1, m - 15.3, 42.3], [m + 15.3, S.z1, c - 15.3, 42.3]];
-  s.deck([[S.x0, S.z0, S.x1, S.z1], ...walks], H, { dir: 1, color: '#9a8d7b', frost: 0 }); const R = (...l) => s.rail(l, H, { color: '#2a2e30', top: '#8d8a80', cables: 3 });
-  const steps = [a - 7, m, c + 7], w = 7; { let x = S.x0 + 0.2; for (const q of [...steps, S.x1 - 0.2 + w / 2]) { if (q - w / 2 - x > 0.5) R([x, S.z0 + 0.2], [q - w / 2, S.z0 + 0.2]); x = q + w / 2; } } for (const x of steps) stairs(s, x, S.z0, Math.PI, w, H, 0, { color: '#9a8d7b', riser: '#4d453c', rail: '#2a2e30' });
-  for (const x of [S.x0 + 0.2, S.x1 - 0.2]) R([x, S.z0 + 0.2], [x, S.z1]); for (const q of walks) R([q[0] + 0.2, 42.1], [q[2] - 0.2, 42.1]);
+  s.deck(walks, H, { dir: 0, color: GREEN, frost: 0 }); eventDeck(s, S); for (const q of walks) { s.rail([[q[0] + 0.2, 42.1], [q[2] - 0.2, 42.1]], H, { color: '#2a2e30', top: '#8d8a80', cables: 3 }); b.box('wood', 4.4, 0.06, 5.2, (q[0] + q[2]) / 2, H + 0.035, S.z1 - 2.1, { color: '#c08f50', flat: 1 }); }
+  tarps(s, [[a - 15.5, S.z1 + 0.6], [a - 15.5, 42.5], [c + 15.5, 42.5], [c + 15.5, S.z1 + 0.6]]);
   for (const x of [a, m - 9, m + 9, c]) P.bench(b, x, H, S.z1 - 1.4, Math.PI, 6);
   if (BLEACHERS) bleachers(s); else onTheHill(s);
   // the tent over the terrace, with high tables and a bar
@@ -263,7 +289,7 @@ export function foxchapel(Site) {
 
   // the tennis courts, put away for the winter: posts but no nets. Round the temporary courts the club takes the mesh off the fence for the spectators and leaves the frame
   TENNIS.forEach(({ poly, courts }, i) => { painted(s, poly, 0, '#5d7a70', (i ? courts : E([[0, 0], [51.2, 0]])).map(([x, z]) => ({ x, z, lines: TENNISLINES, w: 0.33, color: '#dde1dc' }))); if (i) for (const [x, z] of courts) for (const e of [-1, 1]) b.rod('metal', [x + e * 21, 0, z], [x + e * 21, 3.5, z], 0.13, { color: '#1d2b25' });
-    const P0 = poly.map(p => [...p]); if (i) chainLink(s, [...P0, P0[0]], 10); else { const [x0, x1, z0, z1] = [-31 + MID, 81 + MID, -62, 59]; chainLink(s, [[x0, -30], [x0, z0], [x1, z0], [x1, z1], [18 + MID, z1]], 10, 0, { mesh: false }); chainLink(s, [[x0, -20], [x0, z1], [8 + MID, z1]], 10, 0, { mesh: false }); } });
+    const P0 = poly.map(p => [...p]); if (i) chainLink(s, [...P0, P0[0]], 10); else { const [x0, x1, z0, z1] = [-31 + MID, 81 + MID, -62, 59]; chainLink(s, [[x0, -31.5], [x0, z0], [x1, z0], [x1, z1], [18 + MID, z1]], 10, 0, { mesh: false }); chainLink(s, [[x0, -17], [x0, z1], [8 + MID, z1]], 10, 0, { mesh: false }); } });
   { const x = 199 + MID, z = 108.5; painted(s, PICKLE, 0.42, '#4b8a78', [{ x, z, fill: [-10, -22, 10, 22, '#6a5a95'], lines: [[-10, -22, -10, 22], [10, -22, 10, 22], [-10, -22, 10, -22], [-10, 22, 10, 22], [-10, -7, 10, -7], [-10, 7, 10, 7], [0, -22, 0, -7], [0, 7, 0, 22]], w: 0.2, color: '#e4e6e2' }]); for (const e of [-1, 1]) b.rod('metal', [x + e * 11, 0.4, z], [x + e * 11, 3.4, z], 0.1, { color: '#22282a' }); chainLink(s, [...PICKLE, PICKLE[0]], 6, 0.4); }
   for (const p of BRICK) s.root.add(sheet(p, 0.14, brick()));
   { const x = 108.5 + MID, z = -72.5; b.box('solid', 22, 8, 9, x, 4, z, { color: '#7d6d5b' }); b.box('shingle', 24, 0.4, 11.4, x, 8.3, z, { color: '#b9b6ae' }); s.walls.push([x - 11, z - 4.5, x + 11, z - 4.5], [x - 11, z + 4.5, x + 11, z + 4.5]); }

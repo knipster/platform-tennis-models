@@ -17,7 +17,7 @@ In `site/js/foxchapel.js` x runs across the tennis courts and z along them, in f
 | | The red-brown decking and the viewing platform | Wooden rails, bath house, snack hut, terrace, brick plaza and hedge | Inside of the hut, and its back |
 | | Pool, playground, clubhouse roof, paths, lots and roads | Rows of parked cars | Walls and heights of the clubhouse, of which only the roof was seen, and the depth and posts of its upper deck |
 | | | | The hills and single trees, with the height and shape of the grassy hill beside the temporary courts |
-| | | | **Everything temporary:** places of the three courts, their platform and steps, the tents, bar, tables and food trucks |
+| | | | **Everything temporary** but the deck beside the courts: places of the three courts, the tents, bar, tables and food trucks |
 
 ## The courts
 
@@ -35,6 +35,10 @@ Heights are above the tennis courts. The top courts stand 28 ft up. No public so
 A court's number is its place in `COURTS`, then in `TEMP`, so changing the order there renumbers them.
 
 The mesh is off the tennis fence round the temporary courts, and only its frame stands, as the club does it for the spectators. You can step through the frame. The other tennis courts keep their mesh. In the code that is `mesh: false` in `chainLink()`.
+
+## The deck beside the temporary courts
+
+It was drawn from a photo taken while it was going up in December 2026: about 19 ft wide along the north ends of the three courts, of old court decking in green and purple panels, on lumber posts with plywood pads and braces, with a lumber rail and one flight of steps next to the corner of court 6. Black sheeting hangs from the courts to the ground. The photo shows only one side of that, no rail yet across the end by the steps, and nothing of the far side, so those are guesses, as are the benches. `eventDeck()` and `tarps()` build it.
 
 ## The bleachers
 
