@@ -27,6 +27,8 @@ Run `npx serve site` and open the address it prints. The page needs a web server
 
 The bar at the bottom has two menus and a button: **Real facilities** lists the clubs modeled from real places, **Generic facilities** the club layouts and huts designed for this project, and **Reference court** opens the single court. A closed menu names the place you are looking at. The addresses above open the same places.
 
+On a computer the keyboard moves you while you explore. The arrow keys turn the view where you stand, left, right, up and down. W and S go forward and back the way you look, A and D go sideways, and Shift doubles the speed. You go faster the higher you are. The mouse works as before, and the button with the view's name takes you back.
+
 In the clubs every court plays its own point. **Courts** opens a list with one drop-down for each court: shuffle, one point over and over, or no point, and one that sets them all. While it is open a number stands over each court. Shuffle is the default. It draws a point at random, never the same one twice running, and the players walk to their places in between.
 
 **Options** changes the courts in every view that has any: four paint schemes, snowboards that open, skirting that comes off and doors. In a club it changes all the courts together.
@@ -95,5 +97,7 @@ PaddleClip and CharitiesClip were measured from video. The ball and the players'
 - `site/js/foxchapel.js` is the plan of Fox Chapel in feet, its hillside, hut, bleachers, pool and clubhouse. `Site.court()` takes `yaw` for a court at any angle, `frame()` in `clubparts.js` gives a building or a deck a ruler of its own at an angle, and `follow` on a place moves its shadows with the camera
 - `site/js/kit.js` holds the materials and lighting, and `textures.js` makes every texture in code
 - `site/lib/` is three.js 0.187.0, under its own MIT licence
+- `site/js/explore.js` moves the camera with the keyboard while exploring, and `walk.js` does the walking
+- `tools/exploretest.mjs` tries those keys at every place, from every saved view
 - `tools/clubtest.mjs` plays ten minutes on six courts and checks the shuffle and the walks between points
 - `tools/` renders stills and video and runs the tests without a browser. Run `npm install` first. On Linux, start the renderers through `tools/x.sh`, which needs `xvfb`; video also needs `ffmpeg`.

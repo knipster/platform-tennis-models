@@ -1,5 +1,14 @@
 # Handoff
 
+## The keyboard while exploring (2026-12-27)
+
+- In explore mode (`mode === 'orbit'` in `main.js`) the arrow keys turn the view in place and W A S D move along it, with Shift for double speed. Walk, watching a point and the fly-by are as they were.
+- `site/js/explore.js` holds the movement and no page code. `steer()` in `main.js` calls it once a frame, before `orbit.update()`. It always leaves the orbit's target straight ahead of the camera, so a drag right after a key does not jump.
+- `LEVEL` is how low a drag may bring the camera. After looking up with the keys the limit is loosened to where the view is, and tightens again as the view comes down.
+- You stay 5 ft over the ground or deck and within reach of the club (`far`, or past its furthest view). Buildings and screens do not stop you, as with the mouse.
+- Lists, sliders and open menus keep their keys: see `taken()` in `main.js`. A new control that uses arrows or letters needs a line there.
+- `tools/exploretest.mjs` checks the movement at every place, and `tools/domtest.mjs` with `keys` as its last argument the page.
+
 ## The menus of places (2026-12-27)
 
 - The row of every place is now two menus and a button. `kind` in `SCENES` decides where a place goes: `Real club` under Real facilities (A to Z), `Generic club` and then `Hut` under Generic facilities, `Reference` beside them. No menu edit is needed for a new place.
