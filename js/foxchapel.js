@@ -256,7 +256,7 @@ export function foxchapel(Site) {
   { const x = 199 + MID, z = 108.5; painted(s, PICKLE, 0.42, '#4b8a78', [{ x, z, fill: [-10, -22, 10, 22, '#6a5a95'], lines: [[-10, -22, -10, 22], [10, -22, 10, 22], [-10, -22, 10, -22], [-10, 22, 10, 22], [-10, -7, 10, -7], [-10, 7, 10, 7], [0, -22, 0, -7], [0, 7, 0, 22]], w: 0.2, color: '#e4e6e2' }]); for (const e of [-1, 1]) b.rod('metal', [x + e * 11, 0.4, z], [x + e * 11, 3.4, z], 0.1, { color: '#22282a' }); chainLink(s, [...PICKLE, PICKLE[0]], 6, 0.4); }
   for (const p of BRICK) s.root.add(sheet(p, 0.14, brick()));
   { const x = 108.5 + MID, z = -72.5; b.box('solid', 22, 8, 9, x, 4, z, { color: '#7d6d5b' }); b.box('shingle', 24, 0.4, 11.4, x, 8.3, z, { color: '#b9b6ae' }); s.walls.push([x - 11, z - 4.5, x + 11, z - 4.5], [x - 11, z + 4.5, x + 11, z + 4.5]); }
-  for (const h of HEDGES) { hedge(b, hf, h.line, h.w, h.h, '#2f4a2b', 3, false); s.walls.push([...h.line[0], ...h.line[1]]); }
+  for (const h of HEDGES) { hedge(b, hf, h.line, h.w, h.h, '#2f4a2b', 3, false, true); s.walls.push([...h.line[0], ...h.line[1]]); }
 
   // parking: rows of cars, and the food trucks at the end by the hill
   const ROOF = drawn(hf, RES, WARP), COL = ['#22262c', '#8f959b', '#dfe1e0', '#33415e', '#3b3f45', '#7c2b2b', '#b4b8bb', '#1a1c1f', '#5b6068', '#c9c5ba'], put = (x, z, ry, i) => { const y = ROOF(x + MID, z); car(b, x + MID, y + 0.06, z, ry, COL[(i * 7 + 3) % 10], i % 3 ? 1 : 0); s.walls.push([x + MID - 2.4 * Math.abs(Math.cos(ry)) - 5 * Math.abs(Math.sin(ry)), z - 5 * Math.abs(Math.cos(ry)) - 1, x + MID + 2.4 * Math.abs(Math.cos(ry)) + 5 * Math.abs(Math.sin(ry)), z + 5 * Math.abs(Math.cos(ry)) + 1]); };
