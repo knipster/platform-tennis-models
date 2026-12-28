@@ -2,14 +2,15 @@
 // where the body is, which way it faces, where each foot stands, and the angle of every joint in both arms.
 // Everything is worked out once, so the point can be scrubbed, slowed down or run backwards.
 import { BallPath, G } from './path.js';
-import { strokeOf } from './strokes.js';
-import { F, D as RAD, place, shoulders, toBody, turnIn, toWorld, heading, between, learn, wish, along, poses, follow, tidy, within, nearArm, clear } from './arm.js';
+import { swingOf } from './strokes.js';
+import { REACH, F, D as RAD, place, shoulders, toBody, turnIn, toWorld, heading, between, learn, wish, along, poses, follow, tidy, within, nearArm, clear } from './arm.js';
 export const FPS = 60;
 // one pose: pelvis xyz, hip turn, shoulder turn, lean x z, left foot x y z turn pitch, right foot x y z turn pitch,
 //           paddle xyz, paddle axis xyz, paddle face (palm side) xyz, free hand xyz, head turn, head pitch,
-//           paddle side (1 right-handed, -1 left-handed, 0 not holding one), shoulder tip, paddle arm and free arm (eight angles each, see arm.js)
-export const POSE = 49, I = { pel: 0, hip: 3, chest: 4, lean: 5, footL: 7, footR: 12, pad: 17, ax: 20, face: 23, off: 26, headY: 29, headP: 30, side: 31, tip: 32, arm: 33, free: 41 };
+//           paddle side (1 right-handed, -1 left-handed, 0 not holding one), shoulder tip, paddle arm and free arm (eight angles each, see arm.js), 1 with both hands on the handle
+export const POSE = 50, I = { pel: 0, hip: 3, chest: 4, lean: 5, footL: 7, footR: 12, pad: 17, ax: 20, face: 23, off: 26, headY: 29, headP: 30, side: 31, tip: 32, arm: 33, free: 41, both: 49 };
 
+const HANDS = 0.32; // from the middle of one hand to the middle of the other, on a two-handed grip
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const fwd = (y) => [Math.sin(y), Math.cos(y)], right = (y) => [-Math.cos(y), Math.sin(y)];
 const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); };
@@ -45,7 +46,7 @@ export function* baking(point, only = null) {
     const vel = (i) => { const a = clamp(i - 1, 0, N - 1), b = clamp(i + 1, 0, N - 1); return [(X[b] - X[a]) * FPS / (b - a || 1), (Z[b] - Z[a]) * FPS / (b - a || 1)]; };
     // this player's swings, each with the frame it is made in
     const mine = [...hits.filter(e => e.by === pl.id), ...(point.gestures || []).filter(g => g.by.includes(pl.id)).map(g => ({ ...g, stroke: g.type }))].map(e => {
-      const d = strokeOf(e.stroke), g = e.type === 'hit' ? ball.around(e.t) : null; let phi = F0;
+      const d = swingOf(e.stroke, e.at[1], pl.swings), g = e.type === 'hit' ? ball.around(e.t) : null; let phi = F0;
       if (g) phi = F0 + clamp(wrap(Math.atan2(g.out[0], g.out[2]) - F0), -0.6, 0.6); else phi = Math.atan2(e.at[0] - X[Math.round(e.t * FPS)], e.at[2] - Z[Math.round(e.t * FPS)]);
       const keys = d.keys(e.at[1]); const n = g ? faceFor(d, g.out, g.into) : null; return { t: e.t, d, phi, keys, at: e.at, n, a: keys[0].t, b: keys.at(-1).t, hit: !!g };
     });
@@ -53,7 +54,7 @@ export function* baking(point, only = null) {
     const into = (k, t) => { const u = t - k.t; return sm((u - k.a + 0.35) / 0.35) * (1 - sm((u - k.b) / 0.45)); }, all = (t) => mine.filter(k => t > k.t + k.a - 0.35 && t < k.t + k.b + 0.45), near = (t) => { const l = all(t); return l.length < 2 ? l[0] : l.reduce((p, k) => Math.abs(k.t - t) < Math.abs(p.t - t) ? k : p); }, next = (t) => hits.find(e => e.t > t);
     const others = hits.filter(e => point.players.find(p => p.id === e.by).end !== pl.end);
     // which way to look and turn
-    const face = [], chest = [], hip = []; let f = F0; const first = mine.find(k => k.d === strokeOf('serve'));
+    const face = [], chest = [], hip = []; let f = F0; const first = mine.find(k => k.d.stroke === 'serve');
     for (let i = 0; i < N; i++) {
       const t = i / FPS, b = bx[i], dx = b[0] - X[i], dz = b[2] - Z[i], nx = next(t), my = nx?.by === pl.id, lim = my && !(first && t < first.t) ? 2.7 : 1.05; let want = Math.hypot(dx, dz) > 2.5 ? F0 + clamp(wrap(Math.atan2(dx, dz) - F0), -lim, lim) : f; if (!nx) want = t > ball.end + 0.5 && pl.rest != null ? pl.rest * RAD : want;
       f += wrap(want - f) * (1 - Math.exp(-7 / FPS)); face.push(f);
@@ -124,13 +125,15 @@ export function* baking(point, only = null) {
       if (serve0 && t < first.t - 0.2) { const b = toss.at, hold = W(c, [0.02, 3.3 * s, 1.70]), r = t < toss.t ? sm((t - toss.t + 0.34) / 0.34) : 1, up = t > toss.t ? Math.min(0.9, (t - toss.t) * 5) : 0, g = mix(hold, b, r); g[1] += up - 0.12; const rel = sm((t - toss.t - 0.12) / 0.25); O3 = O3 && t > toss.t ? mix(g, O3, rel) : g; wO = 1; palm = mix([0, 1, 0.1], palm, rel); wn = 1.2 - 0.85 * rel; }
       // the hand on the throat: flat against the side of the paddle that faces the player's free side
       const hb = toBody(T, [0, 1, 2].map(j => P[j] - A[j] * 0.44 + N3[j] * 0.115), -1), nb = turnIn(T, N3, -1), hand = O3 ? toBody(T, O3, -1) : hb, hold = 1 - wO;
-      if (i % 2 === 0) follow(qf, s, hb.map((v, j) => v * hold + hand[j] * wO), nb.map((v, j) => -v * hold + palm[j] * wO), wn * wO + 0.9 * hold, { first: i === 0, near: nearArm(T, O) }); // every other frame will do: it is smoothed below
-      put(i, I.pad, ...P); put(i, I.ax, ...A); put(i, I.face, ...N3); put(i, I.free, ...qf);
+      let two = 0; for (const k of all(t)) if (k.d.both) two += (keyed(k.keys, t - k.t, g => [g.both || 0], 1)[0] - two) * into(k, t); two = clamp(two, 0, 1); // the free hand on the handle, just above the other
+      const hp = hb.map((v, j) => v * hold + hand[j] * wO), np = nb.map((v, j) => -v * hold + palm[j] * wO), grip = two > 0 ? toBody(T, [0, 1, 2].map(j => P[j] - A[j] * (REACH - HANDS)), -1) : hp;
+      if (i % 2 === 0) follow(qf, s, hp.map((v, j) => v + (grip[j] - v) * two), np.map((v, j) => v + (-nb[j] - v) * two), (wn * wO + 0.9 * hold) * (1 - 0.45 * two), { first: i === 0, near: two > 0.5 ? nearArm(T, O).slice(0, 4) : nearArm(T, O), axis: two > 0 ? [[F.a, ...turnIn(T, A, -1), 1.2 * two], [F.up, 0.62, -0.70, 0.35, 0.7 * two]] : null }); // every other frame will do: it is smoothed below
+      put(i, I.both, two); put(i, I.pad, ...P); put(i, I.ax, ...A); put(i, I.face, ...N3); put(i, I.free, ...qf);
       // eyes on the ball
       const b = bx[i], live = !!next(t) || t < ball.end + 0.4, eye = [X[i], 5.1 * s, Z[i]], dx = b[0] - eye[0], dz = b[2] - eye[2], far = Math.hypot(dx, dz), hy = (live ? clamp(wrap((far > 1.2 ? Math.atan2(dx, dz) : c) - c), -1.25, 1.25) : 0), hpit = live ? clamp(Math.atan2(b[1] - eye[1], Math.max(far, 1.5)), -0.75, 0.95) : 0; put(i, I.headY, c + hy); put(i, I.headP, hpit);
     }
     // the free arm is only ever reaching after something, so smooth its joints; then see where the hand came to
-    yield; soften(I.free, 3.2); for (let again = 0; again < 5; again++) { yield; shift.fill(0); let any = false; for (let i = 0; i < N; i++) { frame(i / FPS, T); place(read(i, I.arm, q), s, O); within(read(i, I.free, qf)); const was = Float64Array.from(qf); if (clear(qf, s, nearArm(T, O))) { any = true; for (let j = 0; j < 7; j++) shift[i * 8 + j] = qf[j] - was[j]; } }
+    yield; soften(I.free, 3.2); for (let again = 0; again < 5; again++) { yield; shift.fill(0); let any = false; for (let i = 0; i < N; i++) { frame(i / FPS, T); place(read(i, I.arm, q), s, O); within(read(i, I.free, qf)); const was = Float64Array.from(qf); if (clear(qf, s, data[i * POSE + I.both] > 0.5 ? nearArm(T, O).slice(0, 4) : nearArm(T, O))) { any = true; for (let j = 0; j < 7; j++) shift[i * 8 + j] = qf[j] - was[j]; } }
     yield; if (!any) break; soften(I.free, 2.2, shift); } for (let i = 0; i < N; i++) { frame(i / FPS, T); within(read(i, I.free, qf)); put(i, I.free, ...qf); put(i, I.off, ...toWorld(T, place(qf, s, O), F.G, -1)); }
     // settle the head so nothing snaps
     for (const j of [I.headY, I.headP]) { const a = []; for (let i = 0; i < N; i++) { const z = data[i * POSE + j], p = a.at(-1) ?? z; a.push(p + clamp(z - p, -0.13, 0.13)); } const q = blur(a, 4); q.forEach((z, i) => { data[i * POSE + j] = z; }); }

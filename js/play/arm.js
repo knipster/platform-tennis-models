@@ -41,7 +41,7 @@ export function place(q, s, o) {
 }
 
 /* ---------- from places to angles: the least awkward arm that puts the hand or paddle where it is wanted */
-const NR = 56, R0 = new Float64Array(NR), R1 = new Float64Array(NR), J = Array.from({ length: 7 }, () => new Float64Array(NR)), A = new Float64Array(56), O = new Float64Array(F.N), Q = new Float64Array(8), over = (v, a, b) => v < a ? v - a : v > b ? v - b : 0;
+const NR = 64, R0 = new Float64Array(NR), R1 = new Float64Array(NR), J = Array.from({ length: 7 }, () => new Float64Array(NR)), A = new Float64Array(56), O = new Float64Array(F.N), Q = new Float64Array(8), over = (v, a, b) => v < a ? v - a : v > b ? v - b : 0;
 // how far point (x, y, z) is inside the trunk or the head, in feet
 export function inside(x, y, z, s, pad) {
   x /= s; y /= s; z /= s; pad /= s; let d = 0; if (y < 0.12 && y > -1.75) { const w = (y > -0.3 ? 0.50 : 0.47) + pad, t = 0.36 + pad, k = hypot(x / w, z / t); if (k < 1) d = (1 - k) * t; }
@@ -154,13 +154,13 @@ export function meet(q, s, p, a, f, wa = 1, wf = 1, tries = 6, near = q) { SELF.
 export function within(q) { q[2] = clamp(q[2], EASY.turn[0] * D, turnMax(q, EASY) * D); q[3] = clamp(q[3], EASY.elbow[0] * D, EASY.elbow[1] * D); q[4] = clamp(q[4], EASY.roll[0] * D, EASY.roll[1] * D); const k = hypot(q[5] / D / (q[5] < 0 ? -EASY.wrist[0] : EASY.wrist[1]), q[6] / D / (q[6] < 0 ? -EASY.tilt[0] : EASY.tilt[1])); if (k > 1) { q[5] /= k; q[6] /= k; } return q; }
 // the free arm follows its hand from frame to frame. palm: which way the palm should face, and how much that matters
 const FREE = some(1.1), KEEP = [0.5, 0.5, 0.45, 0.4, 0.4, 0.5, 0.6], P0 = new Float64Array(8), L0 = new Float64Array(8);
-export function follow(q, s, hand, palm, wn, { first = false, tries = 2, near = null } = {}) {
-  OTHER = near; try { return chase(q, s, hand, palm, wn, first, tries); } finally { OTHER = null; }
+export function follow(q, s, hand, palm, wn, { first = false, tries = 2, near = null, axis = null } = {}) {
+  OTHER = near; try { return chase(q, s, hand, palm, wn, first, tries, axis); } finally { OTHER = null; }
 }
 // points along the paddle arm and handle, o, as the free arm sees them
 export const nearArm = (T, o) => [[F.E, 0], [F.E, 0.33], [F.E, 0.67], [F.W, 0], [F.G, 0]].map(([i, k]) => { const j = i === F.E ? F.W : i; return toBody(T, toWorld(T, [0, 1, 2].map(n => o[i + n] + (o[j + n] - o[i + n]) * k), 0), -1); });
-function chase(q, s, hand, palm, wn, first, tries) {
-  const g = [[F.G, hand[0], hand[1], hand[2], 5]]; if (wn > 0.01) g.push([F.n, palm[0], palm[1], palm[2], wn]);
+function chase(q, s, hand, palm, wn, first, tries, axis) {
+  const g = [[F.G, hand[0], hand[1], hand[2], 5]]; if (wn > 0.01) g.push([F.n, palm[0], palm[1], palm[2], wn]); if (axis) g.push(...axis); /* more to go by, such as which way the handle runs for a second hand on it */
   if (first) { q.set(LOOSE); solve(q, s, g, LOOSE, FREE, { hit: 2, tries: 60 }); return q; }
   for (let i = 0; i < 7; i++) { const a = FREE[i] * FREE[i], b = KEEP[i] * KEEP[i]; P0[i] = (a * LOOSE[i] + b * q[i]) / (a + b); L0[i] = sqrt(a + b); } solve(q, s, g, P0, L0, { hit: 2, tries }); return q;
 }
