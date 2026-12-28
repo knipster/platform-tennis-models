@@ -85,6 +85,7 @@ PaddleClip and CharitiesClip were measured from video. The ball and the players'
 ## Files
 
 - `site/js/play/` plays a point: `path.js` the ball, `strokes.js` the swings, `arm.js` the joints of an arm, `motion.js` the movement, `figure.js` the players. `site/points/` holds the points
+- `swings/` is a test page for the swings, with a choice of player and of named swing for each stroke. `site/js/play/picks.js` says which swing the players on the courts use. See `swings/README.md`
 
 - `site/js/club.js` runs the clubs' courts. A court's setting is a programme that is asked for the next point, so a game or a match can be added as another one. Players far from the camera are drawn with fewer triangles and move less often, and courts out of the picture only keep time
 - `site/js/court.js` builds the court, `hut.js` the huts, `props.js` the firepit and furniture, `nature.js` the sky, snow, trees and fire
@@ -101,4 +102,5 @@ PaddleClip and CharitiesClip were measured from video. The ball and the players'
 - `tools/exploretest.mjs` tries those keys at every place, from every saved view
 - `tools/clubtest.mjs` plays ten minutes on six courts and checks the shuffle and the walks between points
 - `tools/swingtest.mjs` checks every swing, and every player in every point, for arms and hands no person could have. It needs nothing installed
+- `tools/pairtest.mjs` checks that each player on the swing test page can make each named swing
 - `tools/` renders stills and video and runs the tests without a browser. Run `npm install` first. On Linux, start the renderers through `tools/x.sh`, which needs `xvfb`; video also needs `ffmpeg`.
