@@ -100,7 +100,7 @@ export const PICKS = {
     'forehand-volley': 'step-in-volley',
     'backhand-volley': 'punch-backhand-volley',
   },
-  ray: {
+  jay: {
     'serve': 'compact-serve',
     'overhead': 'steady-overhead',
     'forehand': 'compact-forehand',
