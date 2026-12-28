@@ -9,7 +9,7 @@ import { pack } from './body/pack.js';
 import { J, AT, JOINTS } from './body/person.js';
 import { HEAD, LID } from './body/head.js';
 import { fingerBones } from './body/wear.js';
-import { triangles } from '../../lib/earcut.js';
+import { triangles } from './body/triangles.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), vec = (a) => V(...a), THIGH = 1.46, SHIN = 1.44, ANKLE = 0.3;
 
