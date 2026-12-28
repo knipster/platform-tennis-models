@@ -73,7 +73,8 @@ export class Player {
   // look: one of looks.js. size: height over 5.8 feet, the look's own height when left out. detail: 0 far, 1 near, 2 close up (true and false work as figure.js's far)
   constructor(look, size = null, detail = 1) {
     this.look = look; this.s = size ?? (look.height || 5.8) / 5.8; this.detail = detail === true ? 0 : detail === false ? 1 : detail; this.kit = look; this.root = new THREE.Group(); this.bones = new Bones(); this.made = geometryOf(look, this.detail);
-    const m = this.mesh = new THREE.SkinnedMesh(this.made.g, material()); m.bindMode = 'detached'; m.bind(this.bones, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m); this.head = new THREE.Object3D(); this.handR = new THREE.Object3D(); this.handL = new THREE.Object3D(); this.pad = new THREE.Object3D(); this.root.add(this.head, this.handR, this.handL, this.pad);
+    // the joints are plain numbers and not objects, so three.js can't work out how far the mesh reaches: it is told
+    const m = this.mesh = new THREE.SkinnedMesh(this.made.g, material()); m.bindMode = 'detached'; m.boundingSphere = new THREE.Sphere(V(0, 3 * this.s, 0), 7); m.computeBoundingSphere = m.computeBoundingBox = () => {}; m.bind(this.bones, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m); this.head = new THREE.Object3D(); this.handR = new THREE.Object3D(); this.handL = new THREE.Object3D(); this.pad = new THREE.Object3D(); this.root.add(this.head, this.handR, this.handL, this.pad);
     this.sway = { v: V(), a: V(), t: -1 }; this.q = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.q[n] = Q(); this.c = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.c[n] = V();
   }
   // another look, and if need be another level of detail
