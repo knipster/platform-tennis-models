@@ -30,7 +30,7 @@ const spot = (c, u, v) => c.turn ? [c.x + u * c.cs + v * c.sn, c.z - u * c.sn + 
 export class Club {
   // choices: one per court, each 'shuffle', 'none' or a point's id
   constructor(site, points, { choices = [], random = Math.random, fine = false } = {}) { // fine: the closest players may be drawn in still more detail
-    this.site = site; this.points = points; this.random = random; this.group = new THREE.Group(); this.time = 0; this.ease = 1; this.onchange = null; this.cast = site.courts.length === 1; /* shadows on a court by itself */ this.fine = fine; this.born = performance.now(); const fours = deal(site.courts.length, random);
+    this.site = site; this.points = points; this.random = random; this.group = new THREE.Group(); this.time = 0; this.ease = 1; this.onchange = null; this.cast = site.courts.length === 1; /* shadows on a court by itself */ this.fine = fine; this.born = performance.now(); this.joins = 99; const fours = deal(site.courts.length, random);
     const half = (c) => c.turn && c.yaw !== Math.PI / 2 ? [15 * Math.abs(Math.cos(c.yaw)) + 30 * Math.abs(Math.sin(c.yaw)), 15 * Math.abs(Math.sin(c.yaw)) + 30 * Math.abs(Math.cos(c.yaw))] : c.turn ? [30, 15] : [15, 30];
     this.courts = site.courts.map((c, i) => ({ i, x: c.x, z: c.z, y: c.y ?? DECK_H, turn: !!c.turn, cs: c.yaw === Math.PI / 2 ? 0 : Math.cos(c.yaw || 0), sn: Math.sin(c.yaw || 0), root: c.group, box: new THREE.Box3(new THREE.Vector3(c.x - half(c)[0], c.y ?? DECK_H, c.z - half(c)[1]), new THREE.Vector3(c.x + half(c)[0], (c.y ?? DECK_H) + 9, c.z + half(c)[1])), choice: 'none', at: -1, next: -1, t: 0, walk: null, b: null, soon: null, way: null, four: fours[i], people: fours[i].map(p => ({ look: lookOf(p), fig: null, isFar: true })), seen: -9, ball: new THREE.Vector3(), show: false }));
     const n = this.courts.length, inst = (g, m, count) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; this.group.add(q); return q; };
@@ -60,16 +60,16 @@ export class Club {
   have(c) {
     if (c.at < 0) return true; const near = Math.min(0.9, (c.away ?? c.i * 40) / 1000); /* the closest courts first */ c.b ||= gather(this.point(c), c.four, near); if (c.next >= 0) c.soon ||= gather(this.points[c.next].point, c.four, 2 + (c.b ? Math.max(0, (c.b.length - c.t) / 100) : 1));
     if (c.b && c.soon) c.way ||= stroll(c.b, c.soon, c.four, 2.5 + Math.max(0, (c.b.length - c.t) / 100));
-    if (!c.dressed) c.dressed = c.people.map(p => shaped(p.look, 0, near)).every(v => v); return !!c.b && c.dressed;
+    if (!c.dressed && c.people.map(p => shaped(p.look, 0, near)).every(v => v) && this.joins > 0) { c.dressed = true; this.joins--; } return !!c.b && !!c.dressed;
   }
-  // called while the club is opening. True when everybody is ready, or after a moment when some are: the others come on court as they get ready
-  ready(all = false) { do { const n = this.courts.filter(c => this.have(c)).length; if (n === this.courts.length || (n && !all && performance.now() - this.born > 1600)) return true; toil(all ? 200 : 12); } while (all); return false; }
+  // called while the club is opening, when everybody may come on at once: later it's a court at a time, and one player at a time in more detail, so no picture has much new in it. True when everybody is ready, or after a moment when some are: the others come on court as they get ready
+  ready(all = false) { this.joins = 99; do { const n = this.courts.filter(c => this.have(c)).length; if (n === this.courts.length || (n && !all && performance.now() - this.born > 1600)) return true; toil(all ? 200 : 12); } while (all); return false; }
   /* time */
   tick(dt) {
     this.time += dt; this.ahead();
     for (const c of this.courts) { if (c.at < 0 || !this.have(c)) continue; c.t += dt; if (!c.walk && c.t >= c.b.length) this.turn(c); else if (c.walk && c.t >= c.walk.T) this.start(c, c.walk.to, c.t - c.walk.T); }
   }
-  ahead() { for (const c of this.courts) this.have(c); toil(6); }
+  ahead() { this.joins = 1; for (const c of this.courts) this.have(c); toil(6); }
   turn(c) {
     if (c.next < 0) { this.start(c, -1); c.seen = -9; return; } const b = c.b, n = c.soon; if (!n || !c.way) { c.t = b.length; return; } /* they stand and wait */ const over = Math.min(0.1, c.t - b.length);
     c.walk = { ...c.way, to: c.next, held: n.held >= 0 ? n.order[n.held] : -1, scale: [0, 1, 2, 3].map(w => n.players[n.order.indexOf(w)].scale) }; c.t = over;
@@ -77,7 +77,7 @@ export class Club {
   /* drawing */
   // the player for one of a court's four, no finer than has been made so far. q: 0 far, 1 near, 2 close up
   figure(c, w, q) {
-    const p = c.people[w]; while (q > 0 && !shaped(p.look, q, q === 1 ? 1 : 4)) q--; let f = p.fig; if (!f) { f = p.fig = new Player(p.look, null, q); f.root.userData.play = f.mesh.userData.play = 1; f.mesh.castShadow = this.cast; c.root.add(f.root); } else if (f.detail !== q) f.set(p.look, q); return f;
+    const p = c.people[w]; while (q > 0 && !shaped(p.look, q, q === 1 ? 1 : 4)) q--; let f = p.fig; if (q > (f ? f.detail : 0) && --this.finer < 0) q = f ? f.detail : 0; if (!f) { f = p.fig = new Player(p.look, null, q); f.root.userData.play = f.mesh.userData.play = 1; f.mesh.castShadow = this.cast; c.root.add(f.root); } else if (f.detail !== q) f.set(p.look, q); return f;
   }
   hide(c) { c.people.forEach(p => { if (p.fig) p.fig.root.visible = false; }); if (c.show) { for (let k = 0; k < 5; k++) this.blobs.setMatrixAt(c.i * 5 + k, _m.makeScale(0, 0, 0)); this.balls.setMatrixAt(c.i, _m); for (let k = 0; k < TR; k++) this.trail.setMatrixAt(c.i * TR + k, _m); c.show = false; this.dirty = true; } }
   // out of the way while a single point is being watched
@@ -85,7 +85,7 @@ export class Club {
   // put everybody where they are now. px: the height of the picture in pixels
   see(cam, px) {
     if (!this.group.visible) return;
-    cam.updateMatrixWorld(); _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lens = px / (2 * Math.tan(cam.fov * Math.PI / 360)); this.dirty = false; this.drawn = { near: 0, far: 0, posed: 0 };
+    cam.updateMatrixWorld(); _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lens = px / (2 * Math.tan(cam.fov * Math.PI / 360)); this.dirty = false; this.finer = this.joins > 50 ? 99 : 1; this.drawn = { near: 0, far: 0, posed: 0 };
     for (const c of this.courts) {
       c.away = c.box.distanceToPoint(cam.position); if (!_f.intersectsBox(c.box)) c.away += 300; const b = c.at >= 0 && this.have(c) ? c.b : null; if (!b || !_f.intersectsBox(c.box)) { this.hide(c); c.seen = -9; continue; } if (!c.show) { c.show = this.dirty = true; c.seen = -9; }
       const dc = c.box.distanceToPoint(cam.position), size = 6 * lens / Math.max(1, dc), gap = (size > 90 ? 0 : size > 42 ? 1 / 32 : 1 / 21) * this.ease, now = this.time, due = now - c.seen >= gap - 0.004 || now < c.seen;
