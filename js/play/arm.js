@@ -47,6 +47,7 @@ export function inside(x, y, z, s, pad) {
   x /= s; y /= s; z /= s; pad /= s; let d = 0; if (y < 0.12 && y > -1.75) { const w = (y > -0.3 ? 0.50 : 0.47) + pad, t = 0.36 + pad, k = hypot(x / w, z / t); if (k < 1) d = (1 - k) * t; }
   const h = hypot(x, y - 0.55, z - 0.05), r = 0.36 + pad; if (h < r) d = max(d, r - h); return d * s;
 }
+let CROSS = -0.74; // how far the elbow may come across the chest: less for a forehand, where it belongs on its own side
 let OTHER = null; // the paddle arm, while the free arm is keeping out of its way
 let FROM = null, STEP = null; // while a swing is being worked out: the arm at the key next door, and how far each joint can get from it in the time between
 function residual(q, s, goals, prior, lam, hit, r) {
@@ -55,7 +56,7 @@ function residual(q, s, goals, prior, lam, hit, r) {
   if (FROM) for (let i = 0; i < 7; i++) r[n++] = 4 * over(q[i] - FROM[i], -STEP[i], STEP[i]);
   const L = 7; r[n++] = L * over(q[2], EASY.turn[0] * D, turnMax(q, EASY) * D); r[n++] = L * over(q[3], EASY.elbow[0] * D, EASY.elbow[1] * D); r[n++] = L * over(q[4], EASY.roll[0] * D, EASY.roll[1] * D);
   const w = q[5] / D / (q[5] < 0 ? -EASY.wrist[0] : EASY.wrist[1]), t = q[6] / D / (q[6] < 0 ? -EASY.tilt[0] : EASY.tilt[1]), k = hypot(w, t); r[n++] = k > 1 ? L * 0.7 * (k - 1) : 0; // bent and tilted at once, a wrist has less of each
-  r[n++] = L * max(0, raise(q) - 150 * D); r[n++] = L * max(0, -0.60 - O[35]); r[n++] = L * max(0, (O[35] > 0 ? -0.74 : -0.15) - O[33]); // behind the back, across the chest
+  r[n++] = L * max(0, raise(q) - 150 * D); r[n++] = L * max(0, -0.60 - O[35]); r[n++] = L * max(0, (O[35] > 0 ? CROSS : -0.15) - O[33]); // behind the back, across the chest
   if (OTHER) { let m = 9; for (let i = 0; i <= 4; i++) { const u = i / 4; for (const p of OTHER) { const x = O[3] + (O[6] - O[3]) * u - p[0], y = O[4] + (O[7] - O[4]) * u - p[1], z = O[5] + (O[8] - O[5]) * u - p[2]; m = min(m, x * x + y * y + z * z); } } r[n++] = 8 * max(0, 0.36 * s - sqrt(m)); }
   if (hit) { const c = 12 * hit; r[n++] = c * inside(O[3], O[4], O[5], s, 0.10); r[n++] = c * inside(O[6], O[7], O[8], s, 0.13); r[n++] = c * inside((O[3] + O[6]) / 2, (O[4] + O[7]) / 2, (O[5] + O[8]) / 2, s, 0.15); if (hit === 1) for (const u of [-0.24, 0.5, 0.86, 1.25]) r[n++] = c * inside(O[9] + O[15] * u, O[10] + O[16] * u, O[11] + O[17] * u, s, u > 0.6 ? 0.2 : 0.09); }
   return n;
@@ -98,7 +99,8 @@ export const heading = (T, o, i, e = 1) => turnOut(T, o[i], o[i + 1], o[i + 2], 
 
 /* ---------- ready, resting and serving arms, and the swings in between */
 const SEEDS = { fore: [[25, 25, 20, 75, 30, -45, -5], [40, 35, 10, 60, 20, -40, -5], [60, 40, 20, 50, 20, -40, 0], [45, 25, -10, 70, -25, -40, 0]], back: [[60, -10, -30, 50, -20, -10, 0], [45, 5, -50, 70, -40, -20, 0], [75, -20, -10, 30, 0, -10, 0]], over: [[60, 125, 50, 25, -20, -5, -18], [90, 100, 40, 30, -30, -10, -15], [40, 135, 70, 30, 10, 0, -15]] };
-const ELBOW = { fore: [0.22, -0.88, 0.42], back: [-0.10, -0.80, 0.58] };
+// which way the upper arm likes to point for a paddle at height y above the shoulders: down and a little forward, and up only as far as a high ball asks. It never swings across the chest
+const elbow = (kind, y) => { const k = clamp((y + 0.9) / 2.4, 0, 1); return unit(kind === 'fore' ? [0.22 + 0.25 * k, -0.88 + 1.05 * k, 0.42 + 0.35 * k] : [-0.10, -0.80 + 0.85 * k, 0.58 + 0.40 * k]); };
 const pick = (s, goals, seeds, lam, grip) => { let best = null, c = 1e9; for (const a of seeds) { const q = angles(...a, 0), p = angles(...a, 0); q[7] = grip; const e = solve(q, s, goals, p, lam, { tries: 40 }); if (e < c) { c = e; best = q; } } return best; };
 const HELD = {}; // the poses between shots never change for a player of one size
 export function poses(s) {
@@ -126,10 +128,10 @@ export function wish(T, q, k, root, miss) {
 // staying as near its neighbour as it can, so the arm moves only as much as the shot asks
 export function learn(keys, goal, s, stroke, ends) {
   const at = keys.findIndex(k => k.t === 0), grip = stroke.grip * D, want = (k) => { const g = goal(k), l = [[F.P, ...g.p, g.wp], [F.a, ...g.a, g.wa]]; if (g.f) l.push([F.f, ...g.f, g.wf]);
-    if (g.u) l.push([F.up, ...g.u, 0.8]); else if (stroke.kind !== 'over') { const low = clamp((0.35 - g.p[1] / s) / 0.9, 0, 1) * (stroke.kind === 'fore' ? 1.1 : 0.55); if (low) l.push([F.up, ...ELBOW[stroke.kind], low]); } return l; }; // below the shoulder the elbow hangs, it doesn't stick out
-  const Qs = keys.map(() => null); let left = 0; { const g = want(keys[at]); Qs[at] = pick(s, g, SEEDS[stroke.kind], some(0.55), grip); place(Qs[at], s, O); left = [g[0][1] - O[12], g[0][2] - O[13], g[0][3] - O[14]]; }
+    if (g.u) l.push([F.up, ...g.u, stroke.kind === 'fore' ? 1.3 : 0.8]); else if (stroke.kind !== 'over') l.push([F.up, ...elbow(stroke.kind, g.p[1] / s), stroke.kind === 'fore' ? 1.5 : 0.8]); return l; };
+  CROSS = stroke.kind === 'fore' ? -0.30 : -0.74; const Qs = keys.map(() => null); let left = 0; { const g = want(keys[at]); Qs[at] = pick(s, g, SEEDS[stroke.kind], some(0.55), grip); place(Qs[at], s, O); left = [g[0][1] - O[12], g[0][2] - O[13], g[0][3] - O[14]]; }
   const PACE = (stroke.kind === 'over' ? [700, 700, 1300, 850, 1000, 1000, 700] : [480, 480, 600, 480, 640, 520, 400]).map(v => v * D), step = (i, j, end) => { FROM = Qs[j]; STEP = PACE.map(v => v * abs(keys[i].t - keys[j].t)); const q = Float64Array.from(Qs[j]), p = Float64Array.from(Qs[j]), k = (i === 0 || i === keys.length - 1) ? 0.4 : 0.12; for (let n = 0; n < 7; n++) p[n] += (end[n] - p[n]) * k; solve(q, s, want(keys[i]), p, some(1.6), { tries: 30 }); FROM = null; Qs[i] = q; };
-  for (let i = at - 1; i >= 0; i--) step(i, i + 1, ends); for (let i = at + 1; i < keys.length; i++) step(i, i - 1, ends); return { q: Qs, left };
+  for (let i = at - 1; i >= 0; i--) step(i, i + 1, ends); for (let i = at + 1; i < keys.length; i++) { CROSS = -0.74; step(i, i - 1, ends); } CROSS = -0.74; return { q: Qs, left };
 }
 // smooth through every key and never past one, so an angle inside its range at the keys is inside it all the way
 export function between(T, Y, t, out, n = JOINTS) {
@@ -145,6 +147,9 @@ export function tidy(q, s) {
   if (d <= 0 && w <= 1 && q[2] >= EASY.turn[0] * D && q[2] <= turnMax(q, EASY) * D && o[35] > -0.6) return q; SELF.set(q);
   solve(q, s, [[F.P, o[12], o[13], o[14], 14], [F.a, o[15], o[16], o[17], 2], [F.f, o[18], o[19], o[20], 1.5]], SELF, HOLD, { tries: 8 }); return q;
 }
+// a little further than the swing goes by itself, to put the paddle on a ball that isn't quite where it was expected. For players who are played live
+const GIVE = some(2);
+export function meet(q, s, p, a, f, wa = 1, wf = 1, tries = 6, near = q) { SELF.set(near); solve(q, s, [[F.P, ...p, 14], [F.a, ...a, wa], [F.f, ...f, wf]], SELF, GIVE, { tries }); return q; }
 // keeps a joint from passing its easy range by simply stopping it there
 export function within(q) { q[2] = clamp(q[2], EASY.turn[0] * D, turnMax(q, EASY) * D); q[3] = clamp(q[3], EASY.elbow[0] * D, EASY.elbow[1] * D); q[4] = clamp(q[4], EASY.roll[0] * D, EASY.roll[1] * D); const k = hypot(q[5] / D / (q[5] < 0 ? -EASY.wrist[0] : EASY.wrist[1]), q[6] / D / (q[6] < 0 ? -EASY.tilt[0] : EASY.tilt[1])); if (k > 1) { q[5] /= k; q[6] /= k; } return q; }
 // the free arm follows its hand from frame to frame. palm: which way the palm should face, and how much that matters
@@ -158,6 +163,12 @@ function chase(q, s, hand, palm, wn, first, tries) {
   const g = [[F.G, hand[0], hand[1], hand[2], 5]]; if (wn > 0.01) g.push([F.n, palm[0], palm[1], palm[2], wn]);
   if (first) { q.set(LOOSE); solve(q, s, g, LOOSE, FREE, { hit: 2, tries: 60 }); return q; }
   for (let i = 0; i < 7; i++) { const a = FREE[i] * FREE[i], b = KEEP[i] * KEEP[i]; P0[i] = (a * LOOSE[i] + b * q[i]) / (a + b); L0[i] = sqrt(a + b); } solve(q, s, g, P0, L0, { hit: 2, tries }); return q;
+}
+// Smoothing can leave the free arm brushing the body or the paddle arm. Moves it clear, hand as near as can be to where it was. True if it had to
+export function clear(q, s, near) {
+  place(q, s, T0); const o = T0; let hit = inside(o[3], o[4], o[5], s, 0.04) > 0 || inside(o[6], o[7], o[8], s, 0.05) > 0 || inside((o[3] + o[6]) / 2, (o[4] + o[7]) / 2, (o[5] + o[8]) / 2, s, 0.07) > 0;
+  for (let i = 0; i <= 4 && !hit; i++) for (const p of near) if (hypot(o[3] + (o[6] - o[3]) * i / 4 - p[0], o[4] + (o[7] - o[4]) * i / 4 - p[1], o[5] + (o[8] - o[5]) * i / 4 - p[2]) < 0.28 * s) hit = true;
+  if (!hit) return false; SELF.set(q); OTHER = near; try { solve(q, s, [[F.G, o[9], o[10], o[11], 1.5]], SELF, HOLD, { hit: 3, tries: 8 }); } finally { OTHER = null; } return true;
 }
 // what an arm is doing that a real one can't: [joint, how many degrees too far]. Empty when all is well. The tests use this
 export function strain(q, R = RANGE) {
