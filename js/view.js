@@ -39,6 +39,7 @@ export class View {
     this.scene.traverseVisible(o => { if (o.frustumCulled) { o.frustumCulled = false; still.push(o); } }); r.shadowMap.needsUpdate = true; this.render(); for (const o of still) o.frustumCulled = true;
     this.extra?.forEach(m => m.removeFromParent());
     r.shadowMap.needsUpdate = true; this.render(); const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); while (gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED && !late()) await pause(); gl.deleteSync(done);
+    for (let i = 0; i < 3; i++) { await pause(); this.render(); } // whoever got ready meanwhile comes on now
   }
   dispose(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
   size(w, h, px = h) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.h = px; this.scale(); }
