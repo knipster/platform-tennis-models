@@ -1,0 +1,15 @@
+// Can every player in looks.js take every part in every point? Each one, with that player's own height and swings: node tools/crewtest.mjs [1/4: only the first quarter]
+// The limits are swingtest's, with 5% to spare for heights the points were not written for. Then the draw itself. Needs three, from npm install.
+import { watch, FAST } from './swingtest.mjs'; import { POINTS } from '../site/points/list.js'; import { LOOKS } from '../site/js/play/looks.js'; import { PICKS } from '../site/js/play/picks.js'; import { deal, gather, lookOf, partsOf } from '../site/js/play/crew.js'; import { bake } from '../site/js/play/motion.js';
+const [part, of] = (process.argv[2] || '1/1').split('/').map(Number), MORE = 1.05; let n = 0, tried = 0, bad = 0, off = 0; const ok = (name, v, more = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, more); };
+for (const { id, point } of POINTS) for (const r of point.players) for (const who in LOOKS) {
+  if (n++ % of !== part - 1) continue; tried++; const w = watch({ ...point, players: point.players.map(q => q.id === r.id ? { ...q, height: LOOKS[who].height, swings: PICKS[who] } : q) }, r.id), f = Object.entries(w.worst).map(([k, [v, at]]) => `${k} ${v.toFixed(1)} (${at})`);
+  for (const [k, [v, at]] of Object.entries(w.fast)) { const [a, b] = k.split(' '); if (v > FAST[a][b] * MORE) f.push(`${b} at ${v.toFixed(0)} degrees a second (${at})`); }
+  for (const m of w.met) { off = Math.max(off, m.off); if (m.off > 1.2) f.push(`ball ${m.off.toFixed(1)} in off the middle (${m.t})`); if (m.tilt > (/serve|overhead/.test(m.stroke) ? 40 : 30) * MORE) f.push(`face ${m.tilt.toFixed(0)} degrees off (${m.stroke}, ${m.t})`); if (!m.palm) f.push(`hit with the wrong side (${m.t})`); if (m.wing && m.across < -0.4 * MORE) f.push(`elbow swung across the chest (${m.t})`); if (m.front > 0.75 * MORE) f.push(`paddle out in front (${m.t})`); }
+  if (f.length) { bad++; console.log('FAIL', `${who} as ${r.id} in ${id}\n       ` + f.join('\n       ')); }
+}
+ok(`${tried} of ${n} parts played by everybody`, !bad, `ball at most ${off.toFixed(2)} in off the middle`);
+let s = 5; const random = () => (s = s * 16807 % 2147483647) / 2147483647, all = deal(10, random).flat(); ok('ten courts: everybody comes on once before anybody comes again', [0, 8, 16, 24, 32].every(i => new Set(all.slice(i, i + 8).map(p => p.id)).size === 8));
+ok('somebody drawn again wears other colors', all.every((p, i) => all.every((q, j) => i === j || p.id !== q.id || lookOf(p).top.color !== lookOf(q).top.color)));
+{ const four = all.slice(0, 4), p = POINTS[0].point, g = gather(p, four, 0, true), o = partsOf(p); let d = 0; p.players.forEach((q, i) => { const b = bake(p, q.id, { height: LOOKS[four[o[i]].id].height, swings: PICKS[four[o[i]].id] }).players[0].data; for (let j = 0; j < b.length; j++) d = Math.max(d, Math.abs(b[j] - g.players[i].data[j])); }); ok('the crew hands out what motion.js works out', d === 0); }
+console.log(bad ? bad + ' to fix' : 'all good'); process.exit(bad ? 1 : 0);

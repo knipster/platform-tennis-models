@@ -36,7 +36,7 @@ One point of platform tennis as plain JSON: where four players were, and when an
 **players**: four of them for doubles.
 
 - `track` is a list of `[t, x, z]`: the spot on the deck between the feet. Any spacing works. Two keys at the same spot mean the player stands still.
-- `hand` is `right` or `left`, `height` is in feet, and `kit` is an outfit from `KITS` in `site/js/play/play.js`.
+- `hand` is `right` or `left`, `height` is in feet, and `kit` says which of a court's four people takes the part (`KITS` in `site/js/play/kits.js`): `navy1` and `navy2` are partners, and so are `red1` and `red2`. Who those four are, and how tall, is drawn when a club opens (`crew.js`), so any of the players in `looks.js` can end up in any part. `height` is used only by tools that play a point without them.
 - `rest` (optional) is the way to face after the point, in degrees.
 
 **ball**: every event that changes the ball's flight, in time order.

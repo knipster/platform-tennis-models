@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { lit } from '../kit.js';
 import { I } from './motion.js';
 import { F, REACH, PALM, THICK, ANGLE, place, shoulders, toWorld, heading, toBody, turnIn, follow } from './arm.js';
-import { build, REST, HANDREST } from './body/build.js';
+import { REST, HANDREST } from './body/build.js';
+import { pack } from './body/pack.js';
 import { J, AT, JOINTS } from './body/person.js';
 import { HEAD, LID } from './body/head.js';
 import { fingerBones } from './body/wear.js';
@@ -31,14 +32,16 @@ const MATS = []; export const material = (smiles = false) => MATS[+smiles] ||= (
 
 /* ---------- meshes, one for each look and level of detail. 0 far, 1 near, 2 close up */
 const tri = (c, h) => THREE.ShapeUtils.triangulateShape(c.map(p => new THREE.Vector2(...p)), h.map(r => r.map(p => new THREE.Vector2(...p)))), MADE = new Map();
-export function geometryOf(look, q) {
-  const key = q + JSON.stringify(look); let e = MADE.get(key); if (e) { e.used++; return e; } const { piece: o, calm } = build(look, q, tri), n = o.p.length / 3, g = new THREE.BufferGeometry(), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4);
-  o.w.forEach((w, i) => { let left = 255; w.forEach(([j, v], k) => { si[i * 4 + k] = j; const b = Math.round(v * 255); sw[i * 4 + k] = b; left -= b; }); sw[i * 4] += left; });
-  const nn = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) nn[i * 4 + k] = Math.round(clamp(o.n[i * 3 + k], -1, 1) * 127);
-  if (calm) { const p = new Float32Array(n * 3), m = new Float32Array(n * 3); p.set(calm.p, calm.at); m.set(calm.n, calm.at); g.morphAttributes.position = [new THREE.BufferAttribute(p, 3)]; g.morphAttributes.normal = [new THREE.BufferAttribute(m, 3)]; g.morphTargetsRelative = true; }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(o.c, v => Math.round(Math.sqrt(clamp(v, 0, 1)) * 255)), 3, true)); g.setAttribute('aSurf', new THREE.Float32BufferAttribute(o.s, 4)); g.setAttribute('aCloth', new THREE.Float32BufferAttribute(o.t, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); g.setIndex(n > 65535 ? new THREE.BufferAttribute(Uint32Array.from(o.ix), 1) : new THREE.BufferAttribute(Uint16Array.from(o.ix), 1)); g.boundingSphere = new THREE.Sphere(V(0, 3, 0), 6);
-  e = { g, key, used: 1 }; MADE.set(key, e); return e;
+const keyOf = (look, q) => q + JSON.stringify(look);
+function wrap(r) {
+  const g = new THREE.BufferGeometry(), at = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); at('position', r.p, 3); at('normal', r.nn, 4, true); at('color', r.c, 3, true); at('aSurf', r.s, 4); at('aCloth', r.t, 2); at('skinIndex', r.si, 4); at('skinWeight', r.sw, 4, true); g.setIndex(new THREE.BufferAttribute(r.ix, 1)); g.boundingSphere = new THREE.Sphere(V(0, 3, 0), 6);
+  if (r.calmP) { g.morphAttributes.position = [new THREE.BufferAttribute(r.calmP, 3)]; g.morphAttributes.normal = [new THREE.BufferAttribute(r.calmN, 3)]; g.morphTargetsRelative = true; } return g;
 }
+// used counts who is wearing it, and one more for a shape that crew.js had made and keeps
+export function geometryOf(look, q) { const key = keyOf(look, q); let e = MADE.get(key); if (e) { e.used++; return e; } e = { g: wrap(pack(look, q, tri)), key, look, q, used: 1 }; MADE.set(key, e); return e; }
+export const holds = (look, q) => MADE.has(keyOf(look, q));
+export function adopt(look, q, r) { const key = keyOf(look, q); if (!MADE.has(key)) MADE.set(key, { g: wrap(r), key, look, q, used: 1, kept: true }); }
+export function drop(which) { for (const e of [...MADE.values()]) if (e.kept && which(e.look, e.q)) { e.kept = false; letGo(e); } }
 const letGo = (e) => { if (--e.used <= 0) { e.g.dispose(); MADE.delete(e.key); } };
 
 /* ---------- a skeleton whose matrices are written straight in */
@@ -77,11 +80,13 @@ export class Player {
   constructor(look, size = null, detail = 1) {
     this.look = look; this.s = size ?? (look.height || 5.8) / 5.8; this.detail = detail === true ? 0 : detail === false ? 1 : detail; this.kit = look; this.root = new THREE.Group(); this.bones = new Bones(); this.made = geometryOf(look, this.detail);
     // the joints are plain numbers and not objects, so three.js can't work out how far the mesh reaches: it is told
-    const m = this.mesh = new THREE.SkinnedMesh(this.made.g, material(!!this.made.g.morphAttributes.position)); m.bindMode = 'detached'; m.boundingSphere = new THREE.Sphere(V(0, 3 * this.s, 0), 7); m.computeBoundingSphere = m.computeBoundingBox = () => {}; m.bind(this.bones, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m); this.head = new THREE.Object3D(); this.handR = new THREE.Object3D(); this.handL = new THREE.Object3D(); this.pad = new THREE.Object3D(); this.root.add(this.head, this.handR, this.handL, this.pad);
+    const m = this.mesh = new THREE.SkinnedMesh(this.made.g, material(!!this.made.g.morphAttributes.position)); m.bindMode = 'detached'; m.boundingSphere = new THREE.Sphere(V(0, 3 * this.s, 0), 7); m.computeBoundingSphere = m.computeBoundingBox = () => {}; m.bind(this.bones, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.raycast = (ray, hits) => this.hit(ray, hits); this.root.add(m); this.head = new THREE.Object3D(); this.handR = new THREE.Object3D(); this.handL = new THREE.Object3D(); this.pad = new THREE.Object3D(); this.root.add(this.head, this.handR, this.handL, this.pad);
     this.ease = { v: 0, t: -1 }; this.sway = { v: V(), a: V(), t: -1 }; this.q = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.q[n] = Q(); this.c = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.c[n] = V();
   }
   // another look, and if need be another level of detail
   set(look, detail = this.detail) { this.detail = detail; const e = geometryOf(look, detail), was = this.made; this.made = e; this.mesh.geometry = e.g; this.mesh.material = material(!!e.g.morphAttributes.position); this.mesh.updateMorphTargets(); if (!e.g.morphAttributes.position) this.mesh.morphTargetInfluences = undefined; this.look = this.kit = look; this.s = (look.height || 5.8) / 5.8; letGo(was); }
+  // a tap or a line of sight meets a plain box round the body, since the mesh's own joints are not three.js's
+  hit(ray, hits) { const c = this.c.pelvis.clone().setY(3 * this.s).applyMatrix4(this.root.matrixWorld), p = ray.ray.intersectBox(new THREE.Box3().setFromCenterAndSize(c, V(1.5, 6, 1.5).multiplyScalar(this.s)), V()), d = p ? p.distanceTo(ray.ray.origin) : -1; if (p && d >= ray.near && d <= ray.far) hits.push({ distance: d, point: p, object: this.mesh }); }
   // joint j takes what rested at b to c, turned by q
   put(j, q, b, c, stretch = 1) { const s = this.s, M = m1.makeRotationFromQuaternion(q), e = M.elements, a = this.bones.boneMatrices, o = j * 16; for (let k = 0; k < 12; k++) a[o + k] = k % 4 === 3 ? 0 : e[k] * s * stretch; v1.copy(b).applyQuaternion(q).multiplyScalar(s * stretch); a[o + 12] = c.x - v1.x; a[o + 13] = c.y - v1.y; a[o + 14] = c.z - v1.z; a[o + 15] = 1; }
   // where joint j now has a point that rested at p

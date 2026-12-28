@@ -34,13 +34,14 @@ export function keyed(K, t, get, n) {
 // so there the ball's own way in counts for half
 export const faceFor = (d, out, into) => norm(out.map((q, k) => q - (into?.[k] ?? 0) * (d.kind === 'over' ? 0.5 : 1)));
 const PATHS = new WeakMap(); // a point's flight, kept so that working out its players one by one does not repeat it
-export function bake(point, only = null) { const g = baking(point, only); let r; while (!(r = g.next()).done); return r.value; }
-// the same, stopping every few milliseconds so a long point can be prepared between frames. only: work out one player, by id
-export function* baking(point, only = null) {
+export function bake(point, only = null, as = null) { const g = baking(point, only, as); let r; while (!(r = g.next()).done); return r.value; }
+// the same, stopping every few milliseconds so a long point can be prepared between frames. only: work out one player, by id. as: { height, swings } of whoever takes that part
+export function* baking(point, only = null, as = null) {
   const ball = PATHS.get(point) || new BallPath(point.ball), T = point.length || ball.end + 2, N = Math.ceil(T * FPS) + 1, hits = point.ball.filter(e => e.type === 'hit'), toss = point.ball.find(e => e.type === 'toss');
   PATHS.set(point, ball); const midway = point.ball[0].type === 'air'; // the film starts in the middle of a rally
   const bx = []; for (let i = 0; i < N; i++) bx.push(ball.at(clamp(i / FPS, ball.start, ball.end)));
-  const players = []; for (const pl of point.players.filter(p => !only || p.id === only)) {
+  const players = []; for (const part of point.players.filter(p => !only || p.id === only)) {
+    const pl = as ? { ...part, height: as.height, swings: as.swings } : part;
     const s = (pl.height || 5.8) / 5.8, m = pl.hand === 'left' ? -1 : 1, F0 = pl.end === 'near' ? Math.PI : 0, data = new Float32Array(N * POSE);
     const kx = track(pl.track, 1), kz = track(pl.track, 2); let X = [], Z = []; for (let i = 0; i < N; i++) { X.push(kx(i / FPS)); Z.push(kz(i / FPS)); } X = blur(X, 4); Z = blur(Z, 4);
     const vel = (i) => { const a = clamp(i - 1, 0, N - 1), b = clamp(i + 1, 0, N - 1); return [(X[b] - X[a]) * FPS / (b - a || 1), (Z[b] - Z[a]) * FPS / (b - a || 1)]; };
@@ -66,7 +67,7 @@ export function* baking(point, only = null) {
     const uw = (a) => { for (let i = 1; i < a.length; i++) a[i] = a[i - 1] + wrap(a[i] - a[i - 1]); return a; }; const H = blur(uw(hip), 2.4), C = blur(uw(chest), 1.4), FC = uw(face);
     // feet: a foot stays where it lands until the body has moved on, then steps to where it will be needed
     const wide = (i) => { const t = i / FPS, k = near(t), sp = Math.hypot(...vel(i)); return ((t < 0.2 && !midway) || (!next(t) && t > ball.end + 0.6) ? 0.42 : k ? 0.72 : 0.72 - 0.4 * sm((sp - 3) / 8)) * s; };
-    const home = (i, e) => { i = clamp(Math.round(i), 0, N - 1); const r = right(H[i]), w = wide(i) * e; return [X[i] + r[0] * w, Z[i] + r[1] * w, H[i] - e * 0.22]; };
+    const home = (i, e) => { i = clamp(Math.round(i), 0, N - 1); const r = right(H[i]), w = wide(i) * e, z = Z[i] + r[1] * w; return [X[i] + r[0] * w, first && i < first.t * FPS + 4 ? Math.sign(z) * Math.max(Math.abs(z), 22.68) : z, H[i] - e * 0.22]; }; // a server's toes stay behind the baseline until the hit
     const mk = (e) => { const [x, z, y] = home(0, e); return { e, x, z, y, h: 0, p: 0, up: null }; }, ft = [mk(-1), mk(1)], feet = [];
     for (let i = 0; i < N; i++) {
       const v = vel(i), sp = Math.hypot(...v); const need = ft.map(q => { const [x, z, y] = home(i + 5, q.e); return Math.hypot(x - q.x, z - q.z) + Math.abs(wrap(y - q.y)) * 0.55; });

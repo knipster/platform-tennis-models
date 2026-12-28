@@ -1,5 +1,15 @@
 # Handoff
 
+## The players on the courts (2026-12-28)
+
+- `site/js/play/crew.js` draws four of the players in `looks.js` for each court when a club opens. All eight come on before anybody comes again, and whoever comes again wears other colors (`DYES`). Of the three ways to pair four people, it takes one where partners don't look too alike. The four stay on their court while the points shuffle.
+- A point no longer comes with its people. `gather()` puts a court's four into its parts, each moving at their own height with their own swings from `picks.js`, so one point is worked out again for every new combination (about 0.1 s for a player on a computer). `KITS` only says which two are partners.
+- That work, and building the players' shapes, happens in up to three workers (`worker.js`). `rank` says what is wanted first: the closest courts, then what comes next, then finer shapes. Without workers `toil()` does it on the page in slices. The page opens when everybody is ready, or after 1.6 s with the courts that are, and the others come on as they get ready.
+- A player is one skinned mesh and one draw. `club.js` gives it a simple shape when far away, a full one from about 100 pixels tall, and on computers a finer one from 520. It keeps the simpler one until the finer one has been made.
+- `between()` in `club.js` now keeps both arms clear of the body and of each other on the walk to the next point.
+- A server's toes stay behind the baseline until the hit. Before, they could be up to 4 inches over it.
+- `node tools/crewtest.mjs` tries all 256 pairs of player and part. `Player.hit()` stands in for three.js's own test of what a tap meets, which can't read these joints. The banner layer on virtual.platform.tennis needs it.
+
 ## Arms, hands and swings (2026-12-28)
 
 - `site/js/play/arm.js` is new. An arm is seven joint angles and a grip, each kept inside what a person can do (`RANGE`). `place()` goes from angles to places, `solve()` from places to angles. Left-handers are the same arm in a mirror.
