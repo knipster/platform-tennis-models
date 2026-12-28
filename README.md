@@ -103,4 +103,5 @@ PaddleClip and CharitiesClip were measured from video. The ball and the players'
 - `tools/clubtest.mjs` plays ten minutes on six courts and checks the shuffle and the walks between points
 - `tools/swingtest.mjs` checks every swing, and every player in every point, for arms and hands no person could have. It needs nothing installed
 - `tools/pairtest.mjs` checks that each player on the swing test page can make each named swing
+- `tools/looktest.mjs` does the same for the players in `site/js/play/looks.js`, at every height and on slender, strong and heavy builds, and checks that no arm sinks into the body or clothes
 - `tools/` renders stills and video and runs the tests without a browser. Run `npm install` first. On Linux, start the renderers through `tools/x.sh`, which needs `xvfb`; video also needs `ffmpeg`.
