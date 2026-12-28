@@ -9,6 +9,7 @@ import { pack } from './body/pack.js';
 import { J, AT, JOINTS } from './body/person.js';
 import { HEAD, LID } from './body/head.js';
 import { fingerBones } from './body/wear.js';
+import { triangles } from '../../lib/earcut.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), vec = (a) => V(...a), THIGH = 1.46, SHIN = 1.44, ANKLE = 0.3;
 
@@ -31,14 +32,14 @@ const MATS = []; export const material = (smiles = false) => MATS[+smiles] ||= (
 })();
 
 /* ---------- meshes, one for each look and level of detail. 0 far, 1 near, 2 close up */
-const tri = (c, h) => THREE.ShapeUtils.triangulateShape(c.map(p => new THREE.Vector2(...p)), h.map(r => r.map(p => new THREE.Vector2(...p)))), MADE = new Map();
+const MADE = new Map();
 const keyOf = (look, q) => q + JSON.stringify(look);
 function wrap(r) {
   const g = new THREE.BufferGeometry(), at = (n, a, k, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); at('position', r.p, 3); at('normal', r.nn, 4, true); at('color', r.c, 3, true); at('aSurf', r.s, 4); at('aCloth', r.t, 2); at('skinIndex', r.si, 4); at('skinWeight', r.sw, 4, true); g.setIndex(new THREE.BufferAttribute(r.ix, 1)); g.boundingSphere = new THREE.Sphere(V(0, 3, 0), 6);
   if (r.calmP) { g.morphAttributes.position = [new THREE.BufferAttribute(r.calmP, 3)]; g.morphAttributes.normal = [new THREE.BufferAttribute(r.calmN, 3)]; g.morphTargetsRelative = true; } return g;
 }
 // used counts who is wearing it, and one more for a shape that crew.js had made and keeps
-export function geometryOf(look, q) { const key = keyOf(look, q); let e = MADE.get(key); if (e) { e.used++; return e; } e = { g: wrap(pack(look, q, tri)), key, look, q, used: 1 }; MADE.set(key, e); return e; }
+export function geometryOf(look, q) { const key = keyOf(look, q); let e = MADE.get(key); if (e) { e.used++; return e; } e = { g: wrap(pack(look, q, triangles)), key, look, q, used: 1 }; MADE.set(key, e); return e; }
 export const holds = (look, q) => MADE.has(keyOf(look, q));
 export function adopt(look, q, r) { const key = keyOf(look, q); if (!MADE.has(key)) MADE.set(key, { g: wrap(r), key, look, q, used: 1, kept: true }); }
 export function drop(which) { for (const e of [...MADE.values()]) if (e.kept && which(e.look, e.q)) { e.kept = false; letGo(e); } }
@@ -46,6 +47,9 @@ const letGo = (e) => { if (--e.used <= 0) { e.g.dispose(); MADE.delete(e.key); }
 
 /* ---------- a skeleton whose matrices are written straight in */
 class Bones extends THREE.Skeleton { constructor() { super([], []); this.bones = Array.from({ length: JOINTS }, () => null); this.boneMatrices = new Float32Array(JOINTS * 16); } update() { if (this.boneTexture && this.fresh) { this.boneTexture.needsUpdate = true; this.fresh = false; } } dispose() { this.boneTexture?.dispose(); this.boneTexture = null; } }
+
+// nobody, drawn like the players: a speck for each kind of face, so that the graphics card has what it needs for them before one is seen (see warm in view.js)
+export const nobody = (cast) => [false, true].map(smiles => { const r = { p: new Float32Array(9), nn: new Int8Array(12), c: new Uint8Array(9), s: new Float32Array(12), t: new Float32Array(6), si: new Uint8Array(12), sw: new Uint8Array(12), ix: new Uint16Array([0, 1, 2]) }; if (smiles) { r.calmP = new Float32Array(9); r.calmN = new Float32Array(9); } const m = new THREE.SkinnedMesh(wrap(r), material(smiles)); m.bindMode = 'detached'; m.bind(new Bones(), new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = true; return m; });
 
 /* ---------- hands: how far each finger joint is bent, worked out from the handle's own size */
 const FB = fingerBones(), RAD = Math.PI / 180;

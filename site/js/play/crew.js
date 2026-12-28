@@ -1,7 +1,8 @@
 // Who is on court: draws four of the players in looks.js for each one, and gets their movement and their shape worked out beside the page, in workers.
 // Where a browser has no workers the same work is done here, a slice at a time.
 import { BallPath } from './path.js';
-import { baking, FPS } from './motion.js';
+import { baking, FPS, POSE } from './motion.js';
+import { between } from './stroll.js';
 import { LOOKS } from './looks.js';
 import { PICKS } from './picks.js';
 import { KITS } from './kits.js';
@@ -41,29 +42,35 @@ export function factsOf(point) {
 }
 
 /* ---------- the work */
-const MOVES = new Map(), jobs = new Map(), KEEP = 96; // about half a megabyte each
+const MOVES = new Map(), WAYS = new Map(), jobs = new Map(), KEEP = 96; // about half a megabyte each
 const part = (id) => ({ height: LOOKS[id].height, swings: PICKS[id] });
 let hands = null, slice = null;
-export function hire(n) { // start the workers. 0: none
+export function hire(n = typeof navigator === 'undefined' ? 0 : Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1))) { // start the workers. 0: none
   hands?.forEach(w => w.w.terminate()); hands = []; const src = typeof Worker === 'undefined' ? null : new URL('./worker.js', import.meta.url);
   for (let i = 0; src && i < n; i++) try { const h = { w: new Worker(src, { type: 'module' }), job: null, knows: new Set(), up: false }; h.w.onmessage = ({ data: m }) => { if (m.ready) h.up = true; else { const j = h.job; h.job = null; if (m.error) { console.warn('A player had to be worked out on the page:', m.error); j.here = true; j.out = false; } else done(j, m.r); } send(); }; h.w.onerror = (e) => { e.preventDefault?.(); fire(h); }; hands.push(h); } catch { break; }
 }
 const fire = (h) => { h.w.terminate(); hands = hands.filter(q => q !== h); if (h.job) h.job.out = false; send(); };
-function done(j, r) { jobs.delete(j.key); if (j.shape) adopt(j.look, j.q, r); else { MOVES.set(j.key, r); if (MOVES.size > KEEP) MOVES.delete(MOVES.keys().next().value); } }
+function done(j, r) { jobs.delete(j.key); if (j.shape) adopt(j.look, j.q, r); else if (j.ends) WAYS.set(j.key, r); else { MOVES.set(j.key, r); if (MOVES.size > KEEP) MOVES.delete(MOVES.keys().next().value); } }
 const first = (ok) => { let b = null; for (const j of jobs.values()) if (!j.out && ok(j) && (!b || j.rank < b.rank)) b = j; return b; };
 function send() {
-  for (const h of hands) { if (h.job) continue; const j = first(j => !j.here); if (!j) return; j.out = true; h.job = j; const at = j.shape ? 0 : factsOf(j.point).at; h.w.postMessage(j.shape ? { kind: 'shape', look: j.look, q: j.q } : { kind: 'move', at, point: h.knows.has(at) ? null : j.point, role: j.role, ...part(j.id) }); h.knows.add(at); }
+  for (const h of hands) { if (h.job) continue; const j = first(j => !j.here); if (!j) return; j.out = true; h.job = j; const at = j.point ? factsOf(j.point).at : 0; h.w.postMessage(j.shape ? { kind: 'shape', look: j.look, q: j.q } : j.ends ? { kind: 'walk', ends: j.ends } : { kind: 'move', at, point: h.knows.has(at) ? null : j.point, role: j.role, ...part(j.id) }); if (j.point) h.knows.add(at); }
 }
-function ask(key, rank, make) { if (!hands) hire(typeof navigator === 'undefined' ? 0 : Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1))); const j = jobs.get(key); if (j) { j.rank = rank; return; } jobs.set(key, { key, rank, ...make() }); send(); }
+function ask(key, rank, make) { if (!hands) hire(); const j = jobs.get(key); if (j) { j.rank = rank; return; } jobs.set(key, { key, rank, ...make() }); send(); }
 // work that no worker can do, for about ms milliseconds. True when there is none left
 export function toil(ms = 8) {
   const t = performance.now(), ok = hands?.length ? (j) => j.here : () => true; let j; while ((j = slice || first(ok)) && performance.now() - t < ms) {
-    slice = null; j.out = true; if (j.shape) { geometryOf(j.look, j.q); jobs.delete(j.key); continue; } j.gen ||= baking(j.point, j.role, part(j.id)); const s = j.gen.next(); if (s.done) done(j, s.value.players[0].data); else slice = j;
+    slice = null; j.out = true; if (j.shape) { geometryOf(j.look, j.q); jobs.delete(j.key); continue; } if (j.ends) { done(j, between(...j.ends)); continue; } j.gen ||= baking(j.point, j.role, part(j.id)); const s = j.gen.next(); if (s.done) done(j, s.value.players[0].data); else slice = j;
   } return !j;
 }
 const moveKey = (point, role, id) => `${factsOf(point).at} ${role} ${id}`;
 // how player id moves in one part of a point, or null while that is being worked out. rank: how soon it is wanted, 0 first. It may change from one ask to the next
 export function moves(point, role, id, rank = 0) { const k = moveKey(point, role, id), d = MOVES.get(k); if (d) { MOVES.delete(k); MOVES.set(k, d); return d; } ask(k, rank, () => ({ point, role, id })); return null; }
+// how a court's four walk from the end of one point to the start of the next, once: whoever asks gets it and it is forgotten. Null while it is being worked out
+const ends = (b, last) => [0, 1, 2, 3].map(w => { const i = b.order.indexOf(w), p = b.players[i]; return [p.data.slice(last ? (b.frames - 1) * POSE : 0, last ? b.frames * POSE : POSE), p.scale, p.hand === 'left']; });
+export function stroll(from, to, four, rank = 0) {
+  const k = `walk ${from.at} ${to.at} ${four.map(p => p.id)}`, w = WAYS.get(k); if (w) { WAYS.delete(k); return w; }
+  ask(k, rank, () => { const a = ends(from, true), b = ends(to, false); return { ends: [a, b] }; }); return null;
+}
 // true when somebody's shape is ready to draw. q: 0 far, 1 near, 2 close up
 export function shaped(look, q, rank = 0) { if (holds(look, q)) return true; ask('shape ' + q + JSON.stringify(look), rank, () => ({ shape: true, look, q })); return false; }
 // a point with four of the players in it, as motion.js would bake it, or null while someone is still being worked out. now: finish it at once
@@ -74,5 +81,5 @@ export function gather(point, four, rank = 0, now = false) {
   return { ...f, players };
 }
 // the club has closed: forget the borrowed colors and the finer shapes, and whatever was still being asked for
-export function dismiss() { for (const [k, j] of jobs) if (!j.out) jobs.delete(k); drop((look, q) => q > 0 || !Object.values(LOOKS).includes(look)); }
+export function dismiss() { for (const [k, j] of jobs) if (!j.out) jobs.delete(k); WAYS.clear(); drop((look, q) => q > 0 || !Object.values(LOOKS).includes(look)); }
 export const waiting = () => jobs.size;

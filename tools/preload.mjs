@@ -1,0 +1,7 @@
+// Lists every module the page needs in site/index.html, so that a browser fetches them all at once instead of finding them one after another.
+// node tools/preload.mjs writes the list, and with --check it only says whether the list is right.
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const site = path.join(path.dirname(fileURLToPath(import.meta.url)), '../site'), page = path.join(site, 'index.html'), html = fs.readFileSync(page, 'utf8'), map = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/)[1]).imports, seen = [];
+const visit = (file) => { if (seen.includes(file)) return; seen.push(file); for (const [, , s] of fs.readFileSync(path.join(site, file), 'utf8').matchAll(/^(import|export)\b[^'"\n]*?from\s*['"]([^'"]+)['"]/gm)) visit(s in map ? path.posix.normalize(map[s]) : path.posix.join(path.posix.dirname(file), s)); };
+visit('js/main.js'); const list = seen.sort((a, b) => fs.statSync(path.join(site, b)).size - fs.statSync(path.join(site, a)).size), tags = list.map(f => `<link rel="modulepreload" href="./${f}">`).join('\n'), was = html.replace(/<link rel="modulepreload"[^>]*>\n/g, ''), now = was.replace(/(<script type="importmap">.*?<\/script>\n)/, `$1${tags}\n`);
+if (process.argv.includes('--check')) { const good = html === now; console.log(good ? 'ok  ' : 'FAIL', `the page asks for all ${list.length} modules at once`); process.exit(good ? 0 : 1); } fs.writeFileSync(page, now); console.log(list.length, 'modules listed');

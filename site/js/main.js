@@ -6,6 +6,7 @@ import { SCHEMES, TONE } from './kit.js';
 import { Walker } from './walk.js';
 import { Explorer, LEVEL, lowest } from './explore.js';
 import { createDims } from './dims.js';
+import { hire } from './play/crew.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const canvas = $('c');
@@ -102,10 +103,10 @@ async function open(id, { fly = false, point = false, push = true } = {}) { // p
   if (view?.id !== id) {
     $('load').hidden = false; $('loadmsg').textContent = `Building ${SCENES[id].title.toLowerCase()}`; await wait(); dims?.removeFromParent(); swings.clear();
     if (!view) { view = new View(renderer, { shadow: touch ? 1536 : 2048, fine: !touch }); orbit = new OrbitControls(view.cam, canvas); Object.assign(orbit, { enableDamping: true, dampingFactor: 0.07, minDistance: 4, maxDistance: 300, maxPolarAngle: LEVEL, rotateSpeed: touch ? 0.55 : 0.7, zoomSpeed: 0.9 }); orbit.addEventListener('start', () => { idle = false; tween = null; if (chase || cut >= 0) { chase = null; cut = -1; $('seat').textContent = 'Your own view'; } }); }
-    view.load(id); orbit.maxDistance = view.site.far || 300; explorer = new Explorer(view.site, { reach: orbit.maxDistance, glide: !calm }); if (view.site.summer) view.flurry.visible = false; dress(); picker(); while (view.club && !view.club.ready()) await new Promise(r => setTimeout(r)); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
+    view.load(id); orbit.maxDistance = view.site.far || 300; explorer = new Explorer(view.site, { reach: orbit.maxDistance, glide: !calm }); if (view.site.summer) view.flurry.visible = false; dress(); picker(); setLight(light); view.begin(); while (view.club && !view.club.ready()) await new Promise(r => setTimeout(r)); resize(); $('title').textContent = SCENES[id].title; $('blurb').textContent = SCENES[id].blurb; panel();
   }
   setLight(light); if (fly) { flyT = 0; setMode('fly'); } else if (point) { const n = Math.max(0, POINTS.findIndex(q => q.id === point)); for (const from = performance.now(); !view.watchable(n); await new Promise(r => setTimeout(r))) if (performance.now() - from > 250) { $('loadmsg').textContent = 'Getting the players ready'; $('load').hidden = false; } view.choose(n); $('pick').value = POINTS[n].id; setMode('point'); $('pscrub').max = view.plays[0].length * 20; setRate(0); view.playAt(0); flights($('flights').getAttribute('aria-pressed') === 'true'); setSeat(seat, true); pointBar(); } else { setMode('orbit'); idle = !calm; goCam(0, true); }
-  view.club?.see(view.cam, view.h); renderer.compile(view.scene, view.cam); await wait(); $('load').hidden = true; busy = false; last = 0; if (!told && mode === 'orbit') keyHint(); if (queued) { const q = queued; queued = null; await open(...q); }
+  view.club?.see(view.cam, view.h); await view.warm(() => new Promise(r => setTimeout(r, 8))); await wait(); $('load').hidden = true; busy = false; last = 0; if (!told && mode === 'orbit') keyHint(); if (queued) { const q = queued; queued = null; await open(...q); }
 }
 // --- choosing a place: a menu of real facilities, a menu of generic ones, and the reference court on its own
 // A place lands in a menu by its `kind` in scenes.js. Its plan here is a drawing for the menu: the courts (across, along, turn), their scale, and the hut
@@ -221,6 +222,7 @@ addEventListener('hashchange', () => route(false));
 function route(push = true) { const h = location.hash.slice(1); if (h === 'fly-by') return open('four', { fly: true, push }); if (h === 'point' || h.startsWith('point-')) return open('court', { point: h.slice(6) || true, push }); return open(SCENES[h] ? h : 'four', { push: false }); }
 
 if (renderer) {
+  hire(); // the workers get ready while the first place is built
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = TONE;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view ran out of memory. Reload the page to start it again.'); });
   const start = async (d) => { if (d?.light != null) light = d.light; try { await Promise.race([Promise.all([document.fonts.load('700 150px "Barlow Condensed"'), document.fonts.load('600 66px "Barlow Condensed"')]), new Promise(r => setTimeout(r, 2500))]); } catch {} await route(); requestAnimationFrame(frame); };
