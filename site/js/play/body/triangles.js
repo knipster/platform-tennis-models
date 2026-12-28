@@ -1,4 +1,4 @@
-// Cuts a flat shape with holes into triangles. Taken from three.core.js (r187) next to it, so that the workers in js/play/worker.js don't load all of that for it.
+// Cuts a flat shape with holes into triangles. Taken from lib/three.core.js (r187), so that the workers in worker.js do not load all of that for it.
 // copy of mapbox/earcut version 3.0.2
 // https://github.com/mapbox/earcut/tree/v3.0.2
 

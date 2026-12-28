@@ -1,5 +1,5 @@
 // Works beside the page: how a player moves through a point, and what a player looks like, both slow to work out. crew.js sends the jobs.
-import { triangles } from '../../lib/earcut.js';
+import { triangles } from './body/triangles.js';
 import { bake } from './motion.js';
 import { between } from './stroll.js';
 import { pack } from './body/pack.js';
