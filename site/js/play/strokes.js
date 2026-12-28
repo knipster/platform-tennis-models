@@ -77,7 +77,7 @@ const S = {
     key(0, [-1.45, h, 1.5], [-0.80, 0.52 - Math.max(0, 3.8 - h) * 0.42, 0.2], -42, [-1.45, lerp(3.4, 2.9, (h - 4) / 1.5), -0.2]),
     key(0.14, [-1.20, h - 0.15, 2.05], [-0.70, 0.52 - Math.max(0, 3.8 - h) * 0.25, 0.40], -30, [-1.45, lerp(3.4, 2.9, (h - 4) / 1.5), -0.1], 0, { palm: [-0.45, -0.30, -0.82] }),
     key(0.36, [-0.30, Math.max(3.7, h - 0.4), 1.95], [-0.25, 0.88, 0.40], -10, [-1.10, 3.5, 0.7])] },
-  // the fuller swings, drawn for the test player and shaped here so that anyone can use them
+  // the fuller swings, drawn for one player and shaped here so that anyone can use them
   'high-reach-overhead': { stroke: 'overhead', kind: 'over', grip: 35, stand: [0.6, 1.0], low: 0, heights: [6.2, 8.4], keys: (h) => [
     key(-0.95, [0.85, 5.2, -0.50], [0.05, 0.97, -0.10], 64, [-0.35, 5.4, 1.5], -8, { elbow: [0.90, -0.42, -0.18] }),
     key(-0.44, [0.58, 6.15, -1.02], [0.00, 0.96, -0.15], 78, [-0.25, 6.2, 1.35], -14, { elbow: [0.95, -0.12, -0.28] }),

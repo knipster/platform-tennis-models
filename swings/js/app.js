@@ -19,11 +19,12 @@ const make = (text, on, more = {}) => { const b = document.createElement('button
 
 // the picks and names, kept in this browser where it allows that. Anything in them that the repo no longer has is dropped
 const KEY = 'paddle-swing-picks', copyOf = (v) => JSON.parse(JSON.stringify(v)); let names = copyOf(NAMES), picks = copyOf(PICKS), kept = true;
-const take = (q) => { for (const k in NAMES) if (typeof q?.names?.[k] === 'string' && q.names[k].trim()) names[k] = q.names[k].slice(0, 40); for (const w in PICKS) for (const k of STROKES) { const v = q?.picks?.[w]?.[k]; if (SWINGS[v]?.stroke === k) picks[w][k] = v; } };
+const OLD = { 'test-player': 'mara', maya: 'tess' }, renamed = (q) => { for (const k in OLD) if (q?.[k]) { q[OLD[k]] ||= q[k]; delete q[k]; } return q; }; // what was saved under a player's earlier name
+const take = (q) => { renamed(q?.picks); for (const k in NAMES) if (typeof q?.names?.[k] === 'string' && q.names[k].trim()) names[k] = q.names[k].slice(0, 40); for (const w in PICKS) for (const k of STROKES) { const v = q?.picks?.[w]?.[k]; if (SWINGS[v]?.stroke === k) picks[w][k] = v; } };
 try { take(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { kept = false; }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ names, picks })); } catch { kept = false; } };
 // the looks, kept the same way
-const LKEY = 'paddle-player-looks', looks = copyOf(LOOKS); try { const q = JSON.parse(localStorage.getItem(LKEY) || 'null'); for (const k in looks) mend(looks[k], q?.[k]); } catch { kept = false; }
+const LKEY = 'paddle-player-looks', looks = copyOf(LOOKS); try { const q = renamed(JSON.parse(localStorage.getItem(LKEY) || 'null')); for (const k in looks) mend(looks[k], q?.[k]); } catch { kept = false; }
 const keepLooks = () => { try { localStorage.setItem(LKEY, JSON.stringify(looks)); } catch { kept = false; } };
 // which balls a player can make a swing with: the ones it is meant for, less any that failed tools/pairtest.mjs
 const levels = (who, id) => LEVELS.filter(l => suits(id, l) && !MISFITS[who]?.[id]?.includes(l));
@@ -43,7 +44,7 @@ async function start() {
   const balls = [], bm = new THREE.MeshStandardMaterial({ color: '#dcf23f', roughness: 0.7 }), bg = new THREE.SphereGeometry(1, 20, 14); for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(bg, bm); m.visible = false; scene.add(m); balls.push(m); }
 
   const players = await Promise.all(PLAYERS.map(f => f())), bodies = {}, S = { who: null, what: 'ready', hand: 'right', ball: 'middle', view: 'whole', t: 0, run: true, slow: false, rest: 0 }; let clip = null, body = null, fly = null, last = 0, follow = null, at0 = null, turn = 0;
-  const stroke = () => STROKES.includes(S.what) ? S.what : null, player = () => S.who === 'all' ? ALL : players.find(p => p.id === S.who), swing = () => stroke() && picks[S.who]?.[S.what], ALL = { id: 'all', name: 'Everyone', extras: [['ready', 'Ready']], first: 'ready' }, called = (p) => p.look || p === ALL ? p.name : 'the ' + p.name.toLowerCase();
+  const stroke = () => STROKES.includes(S.what) ? S.what : null, player = () => S.who === 'all' ? ALL : players.find(p => p.id === S.who), swing = () => stroke() && picks[S.who]?.[S.what], ALL = { id: 'all', name: 'Everyone', extras: [['ready', 'Ready'], ['hips', 'Hands on hips'], ['up', 'Hand up']], first: 'ready' }, called = (p) => p.look || p === ALL ? p.name : 'the ' + p.name.toLowerCase();
 
   const label = () => { const n = clip.hit === null ? null : S.t - clip.hit; $('when').textContent = n === null ? '' : Math.abs(n) < 0.009 ? 'At the hit' : `${Math.abs(n).toFixed(2)} seconds ${n < 0 ? 'before' : 'after'} the hit`; };
   const show = () => { if (!clip) return; clip.draw(S.t, performance.now() / 1000); const many = clip.balls?.(S.t); balls.forEach((m, k) => { const p = many ? many[k] : k < 6 && clip.ballAt(S.t - k * 0.012); m.castShadow = !!many || k === 0; m.visible = !!p && (many || Math.hypot(p[0], p[2]) < 16); if (p) { m.position.set(...p); m.scale.setScalar(clip.ballSize * (many ? 1 : 1 - k * 0.13)); } }); label(); $('time').value = S.t / clip.length; };
@@ -67,7 +68,7 @@ async function start() {
     const list = []; for (const p of players) { say(`Getting ${called(p)} ready, ${list.length + 1} of ${players.length}`); list.push([p, await loaded(p)]); } const root = new THREE.Group(), slots = list.map(() => new THREE.Group()); root.add(...slots);
     return { root, all: list, slots, hands: {}, enter() { list.forEach(([, b], i) => slots[i].add(b.root)); },
       clip(what, hand, level) {
-        const k = STROKES.includes(what), c = list.map(([p, b]) => { if (!k) return b.clip('ready', hand, level); const id = picks[p.id][what], can = levels(p.id, id); return b.clip(id, hand, can.includes(level) || !can.length ? level : can.includes('middle') ? 'middle' : can[0]); }), n = c.length, tall = innerWidth < innerHeight * 0.8, rows = k && tall ? 2 : 1, gap = k ? (tall ? 5 : 5.6) : tall ? 2.15 : 2.9, per = Math.ceil(n / rows), at = c.map((_, i) => { const r = Math.floor(i / per), m = Math.min(per, n - r * per); return [((m - 1) / 2 - i % per) * gap, r * 9 - (rows - 1) * 4.5]; });
+        const k = STROKES.includes(what), c = list.map(([p, b]) => { if (!k) return b.clip(p.extras.some(e => e[0] === what) ? what : 'ready', hand, level); const id = picks[p.id][what], can = levels(p.id, id); return b.clip(id, hand, can.includes(level) || !can.length ? level : can.includes('middle') ? 'middle' : can[0]); }), n = c.length, tall = innerWidth < innerHeight * 0.8, rows = k && tall ? 2 : 1, gap = k ? (tall ? 5 : 5.6) : tall ? 2.15 : 2.9, per = Math.ceil(n / rows), at = c.map((_, i) => { const r = Math.floor(i / per), m = Math.min(per, n - r * per); return [((m - 1) / 2 - i % per) * gap, r * 9 - (rows - 1) * 4.5]; });
         const hit = k ? Math.max(...c.map(q => q.hit)) : null, late = c.map(q => k ? hit - q.hit : 0);
         return { length: Math.max(...c.map((q, i) => q.length + late[i])), hit, high: c.some(q => q.high), ballSize: 0.104, wide: (per - 1) * gap + (k ? 6 : 3), rows,
           draw(t, now) { c.forEach((q, i) => { slots[i].position.set(at[i][0], 0, at[i][1]); q.draw(Math.min(q.length, Math.max(0, t - late[i])), now); }); }, ballAt: () => null,
@@ -122,7 +123,7 @@ async function start() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; if (calm) play(false);
   renderer.setAnimationLoop((ms) => {
     const dt = Math.min(0.05, (ms - last) / 1000 || 0); last = ms; if (!clip) return;
-    if (S.run) { if (S.t < clip.length) S.t = Math.min(clip.length, S.t + dt * (S.slow ? 0.15 : 1)); else if (clip.hit === null || (S.rest += dt) > 0.7) { S.rest = 0; S.t = 0; } show(); } else if (!calm) body.tick?.(ms); if (S.run && !calm && S.who === 'test-player') body.tick?.(ms);
+    if (S.run) { if (S.t < clip.length) S.t = Math.min(clip.length, S.t + dt * (S.slow ? 0.15 : 1)); else if (clip.hit === null || (S.rest += dt) > 0.7) { S.rest = 0; S.t = 0; } show(); } else if (!calm) body.tick?.(ms);
     if (fly) { const [p, a] = spot(); fly.k = calm ? 1 : Math.min(1, fly.k + dt / 0.7); const e = fly.k * fly.k * (3 - 2 * fly.k), A = fly.a0.clone().lerp(a, e), s0 = new THREE.Spherical().setFromVector3(fly.p0.clone().sub(fly.a0)), s1 = new THREE.Spherical().setFromVector3(p.clone().sub(a)); let q = s1.theta - s0.theta; q = Math.atan2(Math.sin(q), Math.cos(q)); cam.position.setFromSpherical(new THREE.Spherical(s0.radius + (s1.radius - s0.radius) * e, s0.phi + (s1.phi - s0.phi) * e, s0.theta + q * e)).add(A); ctl.target.copy(A); if (fly.k === 1) { fly = null; at0 = follow ? a.clone() : null; } }
     else if (follow && at0) { const p = follow.getWorldPosition(new THREE.Vector3()), m = p.clone().sub(at0); cam.position.add(m); ctl.target.add(m); at0 = p; } // the view rides along with the hand
     ctl.update(); renderer.render(scene, cam); if (named.length) place();

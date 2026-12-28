@@ -29,17 +29,6 @@ export const PICKS = {
     'forehand-volley': 'punch-volley',
     'backhand-volley': 'punch-backhand-volley',
   },
-  // the test player, who is only on the test page
-  'test-player': {
-    'serve': 'compact-serve',
-    'overhead': 'high-reach-overhead',
-    'forehand': 'full-swing-forehand',
-    'backhand': 'two-handed-backhand',
-    'forehand-lob': 'lifted-forehand-lob',
-    'backhand-lob': 'deep-knee-lob',
-    'forehand-volley': 'step-in-volley',
-    'backhand-volley': 'step-across-volley',
-  },
   // our own players, from looks.js
   grant: {
     'serve': 'compact-serve',
@@ -71,7 +60,7 @@ export const PICKS = {
     'forehand-volley': 'punch-volley',
     'backhand-volley': 'punch-backhand-volley',
   },
-  maya: {
+  tess: {
     'serve': 'compact-serve',
     'overhead': 'steady-overhead',
     'forehand': 'full-swing-forehand',
@@ -89,6 +78,36 @@ export const PICKS = {
     'forehand-lob': 'lifted-forehand-lob',
     'backhand-lob': 'lifted-backhand-lob',
     'forehand-volley': 'step-in-volley',
+    'backhand-volley': 'punch-backhand-volley',
+  },
+  mara: {
+    'serve': 'compact-serve',
+    'overhead': 'high-reach-overhead',
+    'forehand': 'full-swing-forehand',
+    'backhand': 'two-handed-backhand',
+    'forehand-lob': 'lifted-forehand-lob',
+    'backhand-lob': 'deep-knee-lob',
+    'forehand-volley': 'step-in-volley',
+    'backhand-volley': 'step-across-volley',
+  },
+  ptiguy: {
+    'serve': 'compact-serve',
+    'overhead': 'steady-overhead',
+    'forehand': 'full-swing-forehand',
+    'backhand': 'one-handed-backhand',
+    'forehand-lob': 'lifted-forehand-lob',
+    'backhand-lob': 'lifted-backhand-lob',
+    'forehand-volley': 'step-in-volley',
+    'backhand-volley': 'punch-backhand-volley',
+  },
+  ray: {
+    'serve': 'compact-serve',
+    'overhead': 'steady-overhead',
+    'forehand': 'compact-forehand',
+    'backhand': 'one-handed-backhand',
+    'forehand-lob': 'lifted-forehand-lob',
+    'backhand-lob': 'deep-knee-lob',
+    'forehand-volley': 'punch-volley',
     'backhand-volley': 'punch-backhand-volley',
   },
 };

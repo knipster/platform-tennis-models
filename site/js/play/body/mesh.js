@@ -74,3 +74,12 @@ export function cord(pts, r, seg, per, opt) {
 export function join(...a) { const o = PIECE(); for (const g of a.flat()) { if (!g) continue; const b = o.p.length / 3; for (const k of ['p', 'n', 'c', 's', 't', 'w']) for (const v of g[k]) o[k].push(v); for (const i of g.ix) o.ix.push(i + b); } return o; }
 // the same piece on the other side. swap: joint to its partner
 export function mirror(g, swap) { const o = { ...g, p: g.p.slice(), n: g.n.slice(), ix: [], w: g.w.map(w => w.map(([j, v]) => [swap(j), v])) }; for (let i = 0; i < o.p.length; i += 3) { o.p[i] *= -1; o.n[i] *= -1; } for (let i = 0; i < g.ix.length; i += 3) o.ix.push(g.ix[i], g.ix[i + 2], g.ix[i + 1]); return o; }
+
+/* ---------- for heads: smooth steps through a table, a surface seen from inside, and color */
+export const table = (T, v) => { if (v <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (v <= T[i][0]) { const t = (v - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return lerp(T[i - 1][1], T[i][1], t * t * (3 - 2 * t)); } return T.at(-1)[1]; };
+// from a point inside, the distance to the surface in a direction
+export const out = (f, o, d, r = 0.05) => { for (let i = 0; i < 40; i++) { const q = -f(o[0] + d[0] * r, o[1] + d[1] * r, o[2] + d[2] * r); if (q < 4e-4) break; r += q * 0.85; if (r > 0.7) break; } return r; };
+export const dirOf = (az, el) => [sin(az) * cos(el), sin(el), cos(az) * cos(el)], MID = [0, 0.05, 0.0];
+// skin is warmer on the cheeks, nose and ears
+export const rosy = (c, k = 1) => [min(1, c[0] * lerp(1, 1.10, k)), c[1] * lerp(1, 0.80, k), c[2] * lerp(1, 0.76, k)], dark = (c, k) => c.map(v => v * k);
+export const ball = (at, r, color, weight, w = 12, h = 8, surf = [0.7, 0, 0], rot = null) => outward(sheet((u, v) => { const e = v * PI, z = u * PI * 2; let p = [r[0] * sin(e) * sin(z), r[1] * cos(e), r[2] * sin(e) * cos(z)]; if (rot) p = rot(p); return add(at, p); }, w, h, { color, surf, weight, closed: true, flip: false }), at);

@@ -1,5 +1,5 @@
 // One swing by itself: a short point with a feed, the hit and where the ball goes next. The page and both players use it, and so does the test.
-import { bake } from '../../site/js/play/motion.js';
+import { bake, POSE, I } from '../../site/js/play/motion.js';
 import { SWINGS, standFor } from '../../site/js/play/strokes.js';
 
 export const BALL = { serve: [6.9, 7.2, 7.5], overhead: [5.6, 7.3, 8.4], forehand: [1.4, 3.0, 5.0], backhand: [1.4, 3.2, 5.2], 'forehand-lob': [1.2, 2.6, 4.8], 'backhand-lob': [1.2, 2.8, 5.0], 'forehand-volley': [2.2, 4.0, 5.8], 'backhand-volley': [2.2, 4.0, 5.8] }; // how high the ball is met, in feet: low, middle, high
@@ -18,5 +18,5 @@ export function oneSwing(id, h, hand = 'right', height = 5.8) {
 }
 // a player waiting for a ball that never comes
 export function waiting(hand = 'right', height = 5.8) {
-  const L = 8, b = bake({ length: L, players: [{ id: 'A', end: 'near', hand, height, track: [[0, 0, 8], [L, 0, 8]] }, { id: 'B', end: 'far', hand: 'right', height: 5.8, track: [[0, 0, -18], [L, 0, -18]] }], ball: [{ t: 0, type: 'hit', by: 'B', stroke: 'forehand', at: [0, 3, -16] }, { t: 5.9, type: 'bounce', at: [0, 0.104, 1] }, { t: 7, type: 'dead', at: [0, 0.104, 12] }] }, 'A'); return { b, x: 0, z: 8 };
+  const L = 8, b = bake({ length: L, players: [{ id: 'A', end: 'near', hand, height, track: [[0, 0, 8], [L, 0, 8]] }, { id: 'B', end: 'far', hand: 'right', height: 5.8, track: [[0, 0, -18], [L, 0, -18]] }], ball: [{ t: 0, type: 'hit', by: 'B', stroke: 'forehand', at: [0, 3, -16] }, { t: 5.9, type: 'bounce', at: [0, 0.104, 1] }, { t: 7, type: 'dead', at: [0, 0.104, 12] }] }, 'A'); for (let i = 0; i < b.frames; i++) { b.players[0].data[i * POSE + I.headP] = -0.05; b.players[0].data[i * POSE + I.headY] = Math.PI; } return { b, x: 0, z: 8 }; // eyes on the other side of the net
 }
