@@ -123,7 +123,7 @@ export function* baking(point, only = null) {
       // the server's free hand carries the ball up on open fingers and lets it go
       if (serve0 && t < first.t - 0.2) { const b = toss.at, hold = W(c, [0.02, 3.3 * s, 1.70]), r = t < toss.t ? sm((t - toss.t + 0.34) / 0.34) : 1, up = t > toss.t ? Math.min(0.9, (t - toss.t) * 5) : 0, g = mix(hold, b, r); g[1] += up - 0.12; const rel = sm((t - toss.t - 0.12) / 0.25); O3 = O3 && t > toss.t ? mix(g, O3, rel) : g; wO = 1; palm = mix([0, 1, 0.1], palm, rel); wn = 1.2 - 0.85 * rel; }
       // the hand on the throat: flat against the side of the paddle that faces the player's free side
-      const hb = toBody(T, [0, 1, 2].map(j => P[j] - A[j] * 0.44 + N3[j] * 0.09), -1), nb = turnIn(T, N3, -1), hand = O3 ? toBody(T, O3, -1) : hb, hold = 1 - wO;
+      const hb = toBody(T, [0, 1, 2].map(j => P[j] - A[j] * 0.44 + N3[j] * 0.115), -1), nb = turnIn(T, N3, -1), hand = O3 ? toBody(T, O3, -1) : hb, hold = 1 - wO;
       if (i % 2 === 0) follow(qf, s, hb.map((v, j) => v * hold + hand[j] * wO), nb.map((v, j) => -v * hold + palm[j] * wO), wn * wO + 0.9 * hold, { first: i === 0, near: nearArm(T, O) }); // every other frame will do: it is smoothed below
       put(i, I.pad, ...P); put(i, I.ax, ...A); put(i, I.face, ...N3); put(i, I.free, ...qf);
       // eyes on the ball
