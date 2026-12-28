@@ -68,7 +68,8 @@ const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), v1 = V(), v2 = V(), UP
 const REAR = {}; for (const s of ['L', 'R']) REAR[s] = { S: restAt(S0, s), E: restAt(E0, s), W: restAt(W0, s), clav: restAt(vec(AT.clav), s), hip: restAt(vec(AT.hip), s), knee: restAt(vec(AT.knee), s), ankle: restAt(vec(AT.ankle), s), ball: restAt(vec(AT.ball), s) };
 const REST_C = vec(AT.C), REST_P = vec(AT.pelvis), REST_SP = vec(AT.spine), REST_N = vec(AT.neck), REST_H = vec(AT.head), HINGE = new THREE.Matrix4().makeBasis(V(0, -1, 0), V(-1, 0, 0), V(0, 0, -1)).transpose(), TAIL = [V(0, HEAD[1] + 0.11, HEAD[2] - 0.42), V(0, HEAD[1] - 0.10, HEAD[2] - 0.45), V(0, HEAD[1] - 0.32, HEAD[2] - 0.43)];
 
-export const SKIRT = [0.38, 0.8]; // how much the thighs tip it
+export const SKIRT = [0.38, 0.8, 0.5, 0.6]; // how much the thighs tip it, a trailing leg pushes it, how short the back may be drawn, and how far in it comes
+const HEM = [V(0.24, 2.42, 0.44), V(-0.24, 2.42, 0.44), V(0, 3.12, -0.62), V(0, 2.42, -0.62)]; // the hem in front of each leg, then the back of the skirt, top and hem
 const X1 = V(1, 0, 0), _o = new Float64Array(F.N), q1 = new Float64Array(8), q2 = new Float64Array(8);
 export class Player {
   // look: one of looks.js. size: height over 5.8 feet, the look's own height when left out. detail: 0 far, 1 near, 2 close up (true and false work as figure.js's far)
@@ -122,6 +123,10 @@ export class Player {
   skirt(hy) {
     const down = (j) => { const a = this.bones.boneMatrices, o = j * 16; return Math.atan2(-a[o + 4] * Math.sin(hy) - a[o + 6] * Math.cos(hy), a[o + 5]); }, l = down(J.thighL), r = down(J.thighR), tip = Math.max(0, (l + r) / 2) * SKIRT[0] + Math.min(0, Math.min(l, r)) * SKIRT[1];
     this.put(J.skirt, Q().setFromEuler(new THREE.Euler(tip, hy, 0, 'YXZ')), REST_P, this.at(J.pelvis, REST_P, V()));
+    // when the knees bend the thighs lift the front of the hem, so the back is drawn up as far and in against the seat
+    const both = Math.max(0, Math.min(l, r)), a = this.bones.boneMatrices, o = J.skirt * 16, front = (this.at(J.thighL, HEM[0], V()).y + this.at(J.thighR, HEM[1], V()).y) / 2, y0 = this.at(J.skirt, HEM[2], V()).y, y1 = this.at(J.skirt, HEM[3], V()).y; // a touch below the front, to meet the sides
+    const up = Math.min(1, Math.max(SKIRT[2], (y0 - front + 0.07 * this.s) / (y0 - y1))), into = SKIRT[3] * both, p = HEM[2].y;
+    for (let k = 0; k < 3; k++) { const Y = a[o + 4 + k], Z = a[o + 8 + k]; a[o + 4 + k] = Y * up - Z * into; a[o + 12 + k] += p * (Y * (1 - up) + Z * into); }
   }
   close(a, o, W) { const d = Math.hypot(a[o + I.pad] - a[o + I.ax] * REACH - W.x, a[o + I.pad + 1] - a[o + I.ax + 1] * REACH - W.y, a[o + I.pad + 2] - a[o + I.ax + 2] * REACH - W.z); return d < 1.1 * this.s; }
   // a ponytail or braid lags behind the head and hangs down
