@@ -1,14 +1,16 @@
 // Turns a point (see docs/POINT_FORMAT.md) into a pose for every player at every sixtieth of a second:
-// where the body is, which way it faces, where each foot stands, and where both hands are.
+// where the body is, which way it faces, where each foot stands, and the angle of every joint in both arms.
 // Everything is worked out once, so the point can be scrubbed, slowed down or run backwards.
 import { BallPath, G } from './path.js';
 import { strokeOf } from './strokes.js';
+import { F, D as RAD, place, shoulders, toBody, turnIn, toWorld, heading, between, learn, wish, along, poses, follow, tidy, within, nearArm } from './arm.js';
 export const FPS = 60;
 // one pose: pelvis xyz, hip turn, shoulder turn, lean x z, left foot x y z turn pitch, right foot x y z turn pitch,
-//           paddle xyz, paddle axis xyz, paddle face xyz, free hand xyz, head turn, head pitch
-export const POSE = 31, I = { pel: 0, hip: 3, chest: 4, lean: 5, footL: 7, footR: 12, pad: 17, ax: 20, face: 23, off: 26, headY: 29, headP: 30 };
+//           paddle xyz, paddle axis xyz, paddle face (palm side) xyz, free hand xyz, head turn, head pitch,
+//           paddle side (1 right-handed, -1 left-handed, 0 not holding one), shoulder tip, paddle arm and free arm (eight angles each, see arm.js)
+export const POSE = 49, I = { pel: 0, hip: 3, chest: 4, lean: 5, footL: 7, footR: 12, pad: 17, ax: 20, face: 23, off: 26, headY: 29, headP: 30, side: 31, tip: 32, arm: 33, free: 41 };
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), RAD = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const fwd = (y) => [Math.sin(y), Math.cos(y)], right = (y) => [-Math.cos(y), Math.sin(y)];
 const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); };
 
@@ -20,19 +22,24 @@ function track(keys, j) {
   return (q) => { if (q <= t[0]) return y[0]; if (q >= t[n - 1]) return y[n - 1]; let i = 0; while (q > t[i + 1]) i++; const h = t[i + 1] - t[i], u = (q - t[i]) / h, a = u * u * (3 - 2 * u); return y[i] + (y[i + 1] - y[i]) * a + h * (m[i] * (u * (1 - u) * (1 - u)) - m[i + 1] * (u * u * (1 - u))); };
 }
 function blur(a, s) { const w = Math.ceil(s * 3), k = []; let sum = 0; for (let i = -w; i <= w; i++) { const g = Math.exp(-0.5 * (i / s) ** 2); k.push(g); sum += g; } const L = a.length - 1, out = new Array(L + 1); for (let i = 0; i <= L; i++) { let v = 0; for (let j = -w; j <= w; j++) { const q = i + j; v += a[q < 0 ? 0 : q > L ? L : q] * k[j + w]; } out[i] = v / sum; } return out; }
-// keys of [t, ...numbers], smooth through every key
-function keyed(K, t, get, n) {
-  if (t <= K[0][0]) return get(K[0]); const L = K.length - 1; if (t >= K[L][0]) return get(K[L]); let i = 0; while (t > K[i + 1][0]) i++;
-  const a = K[i], b = K[i + 1], h = b[0] - a[0], u = (t - a[0]) / h, A = get(a), B = get(b), P = i ? get(K[i - 1]) : A, Q = i < L - 1 ? get(K[i + 2]) : B, pt = i ? K[i - 1][0] : a[0] - h, qt = i < L - 1 ? K[i + 2][0] : b[0] + h, u2 = u * u, u3 = u2 * u, out = [];
-  for (let j = 0; j < n; j++) { const ma = i ? (B[j] - P[j]) / (b[0] - pt) : 0, mb = i < L - 1 ? (Q[j] - A[j]) / (qt - a[0]) : 0; out.push((2 * u3 - 3 * u2 + 1) * A[j] + (u3 - 2 * u2 + u) * h * ma + (3 * u2 - 2 * u3) * B[j] + (u3 - u2) * h * mb); } return out;
+// smooth through every key of a swing
+export function keyed(K, t, get, n) {
+  if (t <= K[0].t) return get(K[0]); const L = K.length - 1; if (t >= K[L].t) return get(K[L]); let i = 0; while (t > K[i + 1].t) i++;
+  const a = K[i], b = K[i + 1], h = b.t - a.t, u = (t - a.t) / h, A = get(a), B = get(b), P = i ? get(K[i - 1]) : A, Q = i < L - 1 ? get(K[i + 2]) : B, pt = i ? K[i - 1].t : a.t - h, qt = i < L - 1 ? K[i + 2].t : b.t + h, u2 = u * u, u3 = u2 * u, out = [];
+  for (let j = 0; j < n; j++) { const ma = i ? (B[j] - P[j]) / (b.t - pt) : 0, mb = i < L - 1 ? (Q[j] - A[j]) / (qt - a.t) : 0; out.push((2 * u3 - 3 * u2 + 1) * A[j] + (u3 - 2 * u2 + u) * h * ma + (3 * u2 - 2 * u3) * B[j] + (u3 - u2) * h * mb); } return out;
 }
 
+// which way the face looks as it meets the ball: along the change in the ball's flight, if the hit is flat. Overheads and serves are brushed,
+// so there the ball's own way in counts for half
+export const faceFor = (d, out, into) => norm(out.map((q, k) => q - (into?.[k] ?? 0) * (d.kind === 'over' ? 0.5 : 1)));
 const PATHS = new WeakMap(); // a point's flight, kept so that working out its players one by one does not repeat it
-export function bake(point, only = null) { // only: work out one player, by id, so a long point can be prepared a little at a time
+export function bake(point, only = null) { const g = baking(point, only); let r; while (!(r = g.next()).done); return r.value; }
+// the same, stopping every few milliseconds so a long point can be prepared between frames. only: work out one player, by id
+export function* baking(point, only = null) {
   const ball = PATHS.get(point) || new BallPath(point.ball), T = point.length || ball.end + 2, N = Math.ceil(T * FPS) + 1, hits = point.ball.filter(e => e.type === 'hit'), toss = point.ball.find(e => e.type === 'toss');
   PATHS.set(point, ball); const midway = point.ball[0].type === 'air'; // the film starts in the middle of a rally
   const bx = []; for (let i = 0; i < N; i++) bx.push(ball.at(clamp(i / FPS, ball.start, ball.end)));
-  const players = point.players.filter(p => !only || p.id === only).map((pl) => {
+  const players = []; for (const pl of point.players.filter(p => !only || p.id === only)) {
     const s = (pl.height || 5.8) / 5.8, m = pl.hand === 'left' ? -1 : 1, F0 = pl.end === 'near' ? Math.PI : 0, data = new Float32Array(N * POSE);
     const kx = track(pl.track, 1), kz = track(pl.track, 2); let X = [], Z = []; for (let i = 0; i < N; i++) { X.push(kx(i / FPS)); Z.push(kz(i / FPS)); } X = blur(X, 4); Z = blur(Z, 4);
     const vel = (i) => { const a = clamp(i - 1, 0, N - 1), b = clamp(i + 1, 0, N - 1); return [(X[b] - X[a]) * FPS / (b - a || 1), (Z[b] - Z[a]) * FPS / (b - a || 1)]; };
@@ -40,18 +47,19 @@ export function bake(point, only = null) { // only: work out one player, by id, 
     const mine = [...hits.filter(e => e.by === pl.id), ...(point.gestures || []).filter(g => g.by.includes(pl.id)).map(g => ({ ...g, stroke: g.type }))].map(e => {
       const d = strokeOf(e.stroke), g = e.type === 'hit' ? ball.around(e.t) : null; let phi = F0;
       if (g) phi = F0 + clamp(wrap(Math.atan2(g.out[0], g.out[2]) - F0), -0.6, 0.6); else phi = Math.atan2(e.at[0] - X[Math.round(e.t * FPS)], e.at[2] - Z[Math.round(e.t * FPS)]);
-      const keys = d.keys(e.at[1] / 1); const n = g ? norm(g.out.map((q, k) => q - (g.into?.[k] ?? 0))) : null; return { t: e.t, d, phi, keys, at: e.at, n, a: keys[0][0], b: keys.at(-1)[0], hit: !!g };
+      const keys = d.keys(e.at[1]); const n = g ? faceFor(d, g.out, g.into) : null; return { t: e.t, d, phi, keys, at: e.at, n, a: keys[0].t, b: keys.at(-1).t, hit: !!g };
     });
-    const near = (t) => mine.find(k => t > k.t + k.a - 0.35 && t < k.t + k.b + 0.45), next = (t) => hits.find(e => e.t > t);
+    // how far into swing k the player is: 0 before and after, 1 through it. Two swings close together run into each other
+    const into = (k, t) => { const u = t - k.t; return sm((u - k.a + 0.35) / 0.35) * (1 - sm((u - k.b) / 0.45)); }, all = (t) => mine.filter(k => t > k.t + k.a - 0.35 && t < k.t + k.b + 0.45), near = (t) => { const l = all(t); return l.length < 2 ? l[0] : l.reduce((p, k) => Math.abs(k.t - t) < Math.abs(p.t - t) ? k : p); }, next = (t) => hits.find(e => e.t > t);
     const others = hits.filter(e => point.players.find(p => p.id === e.by).end !== pl.end);
     // which way to look and turn
     const face = [], chest = [], hip = []; let f = F0; const first = mine.find(k => k.d === strokeOf('serve'));
     for (let i = 0; i < N; i++) {
       const t = i / FPS, b = bx[i], dx = b[0] - X[i], dz = b[2] - Z[i], nx = next(t), my = nx?.by === pl.id, lim = my && !(first && t < first.t) ? 2.7 : 1.05; let want = Math.hypot(dx, dz) > 2.5 ? F0 + clamp(wrap(Math.atan2(dx, dz) - F0), -lim, lim) : f; if (!nx) want = t > ball.end + 0.5 && pl.rest != null ? pl.rest * RAD : want;
       f += wrap(want - f) * (1 - Math.exp(-7 / FPS)); face.push(f);
-      const v = vel(i), sp = Math.hypot(...v), k = near(t); let h = f, c = f;
+      const v = vel(i), sp = Math.hypot(...v); let h = f, c = f;
       if (sp > 1) { const r = wrap(Math.atan2(v[0], v[1]) - f), w = sm((sp - 2) / 8); if (Math.abs(r) < 1.9) h = f + clamp(r, -1.35, 1.35) * w; else h = f + wrap(r - Math.PI) * w * 0.5; c = f + (h - f) * 0.35; }
-      if (k) { const u = t - k.t, w = sm((u - k.a + 0.35) / 0.35) * (1 - sm((u - k.b) / 0.45)), turn = keyed(k.keys, u, q => [q[3]], 1)[0] * RAD * m; const wf = w; c += wrap(k.phi - turn - c) * w; h += wrap(k.phi - turn * 0.62 - h) * wf; }
+      for (const k of all(t)) { const w = into(k, t), turn = keyed(k.keys, t - k.t, q => [q.turn], 1)[0] * RAD * m; c += wrap(k.phi - turn - c) * w; h += wrap(k.phi - turn * 0.62 - h) * w; }
       hip.push(h); chest.push(c);
     }
     const uw = (a) => { for (let i = 1; i < a.length; i++) a[i] = a[i - 1] + wrap(a[i] - a[i - 1]); return a; }; const H = blur(uw(hip), 2.4), C = blur(uw(chest), 1.4), FC = uw(face);
@@ -61,7 +69,7 @@ export function bake(point, only = null) { // only: work out one player, by id, 
     const mk = (e) => { const [x, z, y] = home(0, e); return { e, x, z, y, h: 0, p: 0, up: null }; }, ft = [mk(-1), mk(1)], feet = [];
     for (let i = 0; i < N; i++) {
       const v = vel(i), sp = Math.hypot(...v); const need = ft.map(q => { const [x, z, y] = home(i + 5, q.e); return Math.hypot(x - q.x, z - q.z) + Math.abs(wrap(y - q.y)) * 0.55; });
-      for (const j of need[0] > need[1] ? [0, 1] : [1, 0]) { const q = ft[j], o = ft[1 - j]; if (q.up || (o.up && (i - o.up.i) / o.up.n < (sp > 6 ? 0.62 : 0.95))) continue; if (need[j] < 0.42 + 0.085 * sp) continue; const n = Math.round(clamp(0.27 - 0.006 * sp, 0.18, 0.27) * FPS), [x, z, y] = home(i + n + Math.min(8, sp * 0.7), q.e); q.up = { i, n, x0: q.x, z0: q.z, y0: q.y, x, z, y: q.y + wrap(y - q.y) }; }
+      for (const j of need[0] > need[1] ? [0, 1] : [1, 0]) { const q = ft[j], o = ft[1 - j]; if (first && i / FPS > first.t - 0.45 && i / FPS < first.t && q.e === m) continue; /* a server's back foot stays down until the hit */ if (q.up || (o.up && (i - o.up.i) / o.up.n < (sp > 6 ? 0.62 : 0.95))) continue; if (need[j] < 0.42 + 0.085 * sp) continue; const n = Math.round(clamp(0.27 - 0.006 * sp, 0.18, 0.27) * FPS), [x, z, y] = home(i + n + Math.min(8, sp * 0.7), q.e); q.up = { i, n, x0: q.x, z0: q.z, y0: q.y, x, z, y: q.y + wrap(y - q.y) }; }
       for (const q of ft) if (q.up) { const u = (i - q.up.i) / q.up.n, k = sm(u), run = sm((sp - 4) / 9); q.x = q.up.x0 + (q.up.x - q.up.x0) * k; q.z = q.up.z0 + (q.up.z - q.up.z0) * k; q.y = q.up.y0 + (q.up.y - q.up.y0) * k; q.h = Math.sin(Math.PI * u) * (0.16 + 0.42 * run); q.p = Math.sin(Math.PI * Math.min(1, u * 1.5)) * (0.25 + 0.75 * run) - (u > 0.67 ? run * 0.3 * Math.sin((u - 0.67) * 9.5) : 0); if (u >= 1) { q.up = null; q.h = q.p = 0; } }
       feet.push(ft.map(q => [q.x, q.h, q.z, q.y, q.p]));
     }
@@ -71,44 +79,62 @@ export function bake(point, only = null) { // only: work out one player, by id, 
       if (k) { const u = t - k.t, w = sm((u - k.a + 0.2) / 0.4) * (1 - sm((u - 0.1) / 0.4)), h = k.at[1]; if (k.hit) y += (h > 6 ? 0.2 + (h - 7) * (h > 7.5 ? 0.3 : 0.1) : -Math.max(0, 3.2 - h) * 0.42 - k.d.low * 0.18) * w; else y = 2.95; }
       let j = 0; for (const e of others) { const u = (t - e.t + 0.16) / 0.27; if (u > 0 && u < 1 && !(k && Math.abs(t - k.t) < 0.5) && sp < 9) j = Math.sin(Math.PI * u); } hop.push(j); py.push(y - 0.05 * j);
     } py = blur(py, 5);
+    // the body, frame by frame
+    const put = (i, j, ...a) => a.forEach((q, n) => { data[i * POSE + j + n] = q; }), pump = [], rests = [];
     for (let i = 0; i < N; i++) {
-      const t = i / FPS, o = i * POSE, v = vel(i), v2 = vel(clamp(i + 6, 0, N - 1)), v1 = vel(clamp(i - 6, 0, N - 1)), acc = [(v2[0] - v1[0]) * 5, (v2[1] - v1[1]) * 5], sp = Math.hypot(...v), k = near(t), hp = hop[i] * 0.13, live = !!next(t) || t < ball.end + 0.4;
-      const c = C[i], fc = fwd(c), rc = right(c), root = [X[i], 0, Z[i]], put = (j, ...a) => a.forEach((q, n) => { data[o + j + n] = q; });
-      const L = (yaw, q) => { const f = fwd(yaw), r = right(yaw), x = q[0] * m; return [r[0] * x + f[0] * q[2], q[1], r[1] * x + f[1] * q[2]]; }, W = (yaw, q) => { const d = L(yaw, q); return [root[0] + d[0], d[1], root[2] + d[2]]; };
+      const t = i / FPS, v = vel(i), v2 = vel(clamp(i + 6, 0, N - 1)), v1 = vel(clamp(i - 6, 0, N - 1)), acc = [(v2[0] - v1[0]) * 5, (v2[1] - v1[1]) * 5], sp = Math.hypot(...v), hp = hop[i] * 0.13, fc = fwd(C[i]);
       // lean: into the run, and forward over the feet when ready
       const crouch = clamp((2.95 - py[i]) / 0.35, 0, 2.2), lean = [fc[0] * (0.10 + 0.20 * crouch) + clamp(acc[0] * 0.011 + v[0] * 0.012, -0.4, 0.4), fc[1] * (0.10 + 0.20 * crouch) + clamp(acc[1] * 0.011 + v[1] * 0.012, -0.4, 0.4)];
-      const back = -0.16 * crouch, fh = fwd(H[i]), bob = sp > 5 ? Math.abs(Math.sin(i * 0.17)) * 0.05 : Math.sin(i * 0.05 + pl.id.charCodeAt(0)) * 0.012;
-      put(I.pel, X[i] + fh[0] * back, py[i] * s + hp * 0.8 + bob, Z[i] + fh[1] * back); put(I.hip, H[i]); put(I.chest, c); put(I.lean, ...lean);
-      for (const [j, q] of [[I.footL, feet[i][0]], [I.footR, feet[i][1]]]) put(j, q[0], q[1] + hp, q[2], q[3], q[4] + hp * 1.5);
-      // paddle: up in front between shots, then through the swing, and exactly on the ball at contact
-      const pump = sp > 5 ? Math.sin(i * 0.17) * 0.22 * sm((sp - 5) / 5) : 0, tall = py[i] / 2.72;
-      const rest = Math.max(midway ? 0 : 1 - sm((t - 0.1) / 0.6), sm((t - ball.end - 0.4) / 0.7)), mix = (a, b, w) => a.map((q, j) => q + (b[j] - q) * w);
-      let P = W(c, mix([0.3, 3.75 * tall * s, 1.35 + pump * 0.6], [0.8, 2.1 * s, 0.75], rest)), A = L(c, mix([-0.42, 0.85, 0.3], [0.15, -0.35, 0.9], rest)), O = null, wO = 0, N3 = L(c, mix([0, -0.25, 1], [-1, 0, 0.05], rest));
-      if (first && t < first.t - 0.9) { P = W(c, [0.45, 3.2 * s, 1.35]); A = L(c, [-0.25, 0.4, 0.88]); N3 = L(c, [0, -0.9, 0.4]); }
-      if (sp > 7 || rest > 0) { O = W(c, mix([-0.95, 3.35 * s, 0.55 - pump * 3], [-0.8, 2.45 * s, 0.2 + pump], rest)); wO = Math.max(sm((sp - 7) / 4), rest); }
-      if (k) {
-        const u = t - k.t, w = sm((u - k.a + 0.35) / 0.35) * (1 - sm((u - k.b) / 0.45)), q = keyed(k.keys, u, g => [...g[1], ...g[2]], 6), p1 = W(k.phi, q.slice(0, 3)), a1 = L(k.phi, q.slice(3)), sg = k.d.back ? -1 : 1;
-        // carry the small difference between the drawn swing and the real contact point through the swing
-        const ci = clamp(Math.round(k.t * FPS), 0, N - 1), kc = k.keys.find(g => g[0] === 0), cd = L(k.phi, kc[1]), cr = k.t * FPS - ci, vx = vel(ci), cx = X[ci] + vx[0] * cr / FPS, cz = Z[ci] + vx[1] * cr / FPS, e = [k.at[0] - cx - cd[0], k.at[1] - cd[1], k.at[2] - cz - cd[2]], g = Math.exp(-((u / (u < 0 ? 0.24 : 0.2)) ** 2));
-        // near contact the paddle keeps to the ball, not to the moving feet
-        const slide = [cx - X[i], cz - Z[i]], ks = Math.exp(-((u / 0.07) ** 2)); for (let j = 0; j < 3; j++) p1[j] += e[j] * g; p1[0] += slide[0] * ks; p1[2] += slide[1] * ks;
-        for (let j = 0; j < 3; j++) { P[j] += (p1[j] - P[j]) * w; A[j] += (a1[j] - A[j]) * w; }
-        const fl = norm([q[3] * m, q[4], q[5]]); let nl = k.d === strokeOf('serve') || k.d === strokeOf('overhead') || k.d === strokeOf('tap') ? [0, -fl[2], fl[1]] : [-fl[2] * sg * m, 0, Math.abs(fl[0]) + 0.3]; if (Math.hypot(...nl) < 0.2) nl = [0, 0, 1]; let n1 = (() => { const f = fwd(k.phi), r = right(k.phi), z = norm(nl); return [r[0] * z[0] + f[0] * z[2], z[1], r[1] * z[0] + f[1] * z[2]]; })(); if (k.n) { const b = Math.exp(-((u / 0.07) ** 2)); n1 = norm(n1.map((z, j) => z + (k.n[j] - z) * b)); }
-        N3 = N3.map((z, j) => z + (n1[j] - z) * w);
-        const oa = k.keys.filter(g => g[4]); if (oa.length) { const lo = oa[0][0], r = W(k.phi, keyed(oa, u, g => g[4], 3)), y = w * (k.d.back ? sm((u - lo + 0.12) / 0.12) : 1); O = O ? O.map((z, j) => z + (r[j] - z) * y) : r; wO = wO + (1 - wO) * y; }
-      }
-      A = norm(A); const dn = N3[0] * A[0] + N3[1] * A[1] + N3[2] * A[2]; N3 = norm(N3.map((z, j) => z - A[j] * dn));
-      // the server's free hand carries the ball up and lets it go
-      if (first && toss && toss.by === pl.id && t < first.t - 0.2) { const b = toss.at, hold = W(c, [0.25, 3.15 * s, 1.75]), r = t < toss.t ? sm((t - toss.t + 0.34) / 0.34) : 1, up = t > toss.t ? Math.min(0.9, (t - toss.t) * 5) : 0, g = [0, 1, 2].map(j => hold[j] + (b[j] - hold[j]) * r); g[1] += up - 0.12; const rel = sm((t - toss.t - 0.12) / 0.25); O = O && t > toss.t ? g.map((z, j) => z + (O[j] - z) * rel) : g; wO = 1; }
-      const throat = [0, 1, 2].map(j => P[j] - A[j] * 0.52 + N3[j] * 0.0); O = O ? O.map((z, j) => throat[j] + (z - throat[j]) * wO) : throat;
-      put(I.pad, ...P); put(I.ax, ...A); put(I.face, ...N3); put(I.off, ...O);
-      // eyes on the ball
-      const b = bx[i], eye = [X[i], 5.1 * s, Z[i]], dx = b[0] - eye[0], dz = b[2] - eye[2], D = Math.hypot(dx, dz), hy = (live ? clamp(wrap((D > 1.2 ? Math.atan2(dx, dz) : c) - c), -1.25, 1.25) : 0), hpit = live ? clamp(Math.atan2(b[1] - eye[1], Math.max(D, 1.5)), -0.75, 0.95) : 0; put(I.headY, c + hy); put(I.headP, hpit);
+      const back = -0.16 * crouch, fh = fwd(H[i]), bob = sp > 5 ? Math.abs(Math.sin(i * 0.17)) * 0.05 : Math.sin(i * 0.05 + pl.id.charCodeAt(0)) * 0.012; let tip = 0; for (const k of all(t)) tip += (keyed(k.keys, t - k.t, q => [q.tip], 1)[0] * RAD - tip) * into(k, t);
+      put(i, I.pel, X[i] + fh[0] * back, py[i] * s + hp * 0.8 + bob, Z[i] + fh[1] * back); put(i, I.hip, H[i]); put(i, I.chest, C[i]); put(i, I.lean, ...lean); put(i, I.side, m, tip);
+      for (const [j, q] of [[I.footL, feet[i][0]], [I.footR, feet[i][1]]]) put(i, j, q[0], q[1] + hp, q[2], q[3], q[4] + hp * 1.5);
+      pump.push(sp > 5 ? Math.sin(i * 0.17) * sm((sp - 5) / 5) : 0); rests.push(Math.max(midway ? 0 : 1 - sm((t - 0.1) / 0.6), sm((t - ball.end - 0.4) / 0.7)));
     }
-    // settle the head and hands so nothing snaps
+    yield;
+    const frame = (t, T = {}) => { const u = clamp(t * FPS, 0, N - 1.001), i = Math.floor(u), k = u - i, a = i * POSE, g = (j) => data[a + j] + (data[a + POSE + j] - data[a + j]) * k; return shoulders(g(I.pel), g(I.pel + 1), g(I.pel + 2), g(I.lean), g(I.lean + 1), g(I.chest), g(I.tip), s, m, T); };
+    // each swing's keys turned into arms, starting from the moment of contact. If the ball is out of reach the body leans and stretches to it
+    const held = poses(s), L = (yaw, q) => along(yaw, q, m);
+    for (const k of mine) {
+      yield; const root = (t) => { const u = clamp(t * FPS, 0, N - 1.001), i = Math.floor(u), f = u - i; return [X[i] + (X[i + 1] - X[i]) * f, 0, Z[i] + (Z[i + 1] - Z[i]) * f]; }, r0 = root(k.t), cd = along(k.phi, k.keys.find(q => q.t === 0).p, m), miss = k.at.map((v, j) => v - r0[j] - cd[j]);
+      k.goal = (q) => wish(frame(k.t + q.t), q, k, root(k.t + q.t), miss);
+      k.T = k.keys.map(q => q.t); for (let n = 0; n < 4; n++) {
+        const l = learn(k.keys, k.goal, s, k.d, held.ready), off = Math.hypot(...l.left); k.q = l.q; if (off < 0.02 || n === 3) break; const T = frame(k.t), d = [0, 1, 2].map(j => T.X[j] * l.left[0] + T.U[j] * l.left[1] + T.Z[j] * l.left[2]);
+        for (let i = Math.max(0, Math.floor((k.t - 0.4) * FPS)); i < Math.min(N, (k.t + 0.5) * FPS); i++) { const u = i / FPS - k.t, w = u < 0 ? sm(1 + u / 0.4) : 1 - sm(u / 0.5), o = i * POSE; data[o + I.lean] += d[0] * 1.15 * w; data[o + I.lean + 1] += d[2] * 1.15 * w; data[o + I.pel + 1] += d[1] * w; }
+      }
+    }
+    // the arms, frame by frame
+    const q = new Float64Array(8), qk = new Float64Array(8), qf = new Float64Array(8), O = new Float64Array(F.N), T = {}, serve0 = first && toss && toss.by === pl.id ? first : null, mix = (a, b, w) => a.map((v, j) => v + (b[j] - v) * w), read = (i, at, q) => { for (let j = 0; j < 8; j++) q[j] = data[i * POSE + at + j]; return q; };
+    // a softening blur of eight joint angles over time
+    const soften = (at, width, from = null) => { for (let j = 0; j < 7; j++) { const a = []; for (let i = 0; i < N; i++) a.push(from ? from[i * 8 + j] : data[i * POSE + at + j]); if (from && !a.some(v => v)) continue; blur(a, width).forEach((z, i) => { data[i * POSE + at + j] = from ? data[i * POSE + at + j] + z : z; }); } };
+    const shift = new Float64Array(N * 8); for (let i = 0; i < N; i++) {
+      const t = i / FPS, rest = rests[i]; for (let j = 0; j < 8; j++) q[j] = held.ready[j] + (held.rest[j] - held.ready[j]) * rest; q[0] += pump[i] * 0.22; q[3] += pump[i] * 0.1;
+      if (first && t < first.t - 0.7) { const w = 1 - sm((t - first.t + 1.4) / 0.7); for (let j = 0; j < 8; j++) q[j] += (held.serve[j] - q[j]) * w; }
+      for (const k of all(t)) { const w = into(k, t); between(k.T, k.q, t - k.t, qk); for (let j = 0; j < 8; j++) q[j] += (qk[j] - q[j]) * w; }
+      put(i, I.arm, ...q); tidy(q, s); for (let j = 0; j < 7; j++) shift[i * 8 + j] = q[j] - data[i * POSE + I.arm + j];
+    } soften(I.arm, 2, shift);
+    for (let i = 0; i < N; i++) {
+      if (i % 300 === 0) yield;
+      const t = i / FPS, sp = Math.hypot(...vel(i)), c = C[i], rest = rests[i], W = (yaw, p) => { const d = L(yaw, p); return [X[i] + d[0], d[1], Z[i] + d[2]]; }; frame(t, T);
+      let O3 = null, wO = 0; if (sp > 7 || rest > 0) { O3 = W(c, mix([-0.90, 3.35 * s, 0.55 - pump[i] * 0.6], [-0.78, 2.45 * s, 0.25 + pump[i] * 0.2], rest)); wO = Math.max(sm((sp - 7) / 4), rest); }
+      for (const k of all(t)) {
+        const u = t - k.t, w = into(k, t), oa = k.keys.filter(g => g.free); if (oa.length) { const lo = oa[0].t, r = W(k.phi, keyed(oa, u, g => g.free, 3)), y = w * (lo > k.a ? sm((u - lo + 0.16) / 0.16) : 1); O3 = O3 ? mix(O3, r, y) : r; wO += (1 - wO) * y; } if (oa.length && oa[0].t > k.a) wO *= 1 - w * (1 - sm((u - oa[0].t + 0.16) / 0.16));
+      }
+      place(read(i, I.arm, q), s, O); const P = toWorld(T, O, F.P), A = heading(T, O, F.a), N3 = heading(T, O, F.f); let palm = [-0.75, -0.35, -0.1], wn = 0.35;
+      // the server's free hand carries the ball up on open fingers and lets it go
+      if (serve0 && t < first.t - 0.2) { const b = toss.at, hold = W(c, [0.02, 3.3 * s, 1.70]), r = t < toss.t ? sm((t - toss.t + 0.34) / 0.34) : 1, up = t > toss.t ? Math.min(0.9, (t - toss.t) * 5) : 0, g = mix(hold, b, r); g[1] += up - 0.12; const rel = sm((t - toss.t - 0.12) / 0.25); O3 = O3 && t > toss.t ? mix(g, O3, rel) : g; wO = 1; palm = mix([0, 1, 0.1], palm, rel); wn = 1.2 - 0.85 * rel; }
+      // the hand on the throat: flat against the side of the paddle that faces the player's free side
+      const hb = toBody(T, [0, 1, 2].map(j => P[j] - A[j] * 0.44 + N3[j] * 0.09), -1), nb = turnIn(T, N3, -1), hand = O3 ? toBody(T, O3, -1) : hb, hold = 1 - wO;
+      if (i % 2 === 0) follow(qf, s, hb.map((v, j) => v * hold + hand[j] * wO), nb.map((v, j) => -v * hold + palm[j] * wO), wn * wO + 0.9 * hold, { first: i === 0, near: nearArm(T, O) }); // every other frame will do: it is smoothed below
+      put(i, I.pad, ...P); put(i, I.ax, ...A); put(i, I.face, ...N3); put(i, I.free, ...qf);
+      // eyes on the ball
+      const b = bx[i], live = !!next(t) || t < ball.end + 0.4, eye = [X[i], 5.1 * s, Z[i]], dx = b[0] - eye[0], dz = b[2] - eye[2], far = Math.hypot(dx, dz), hy = (live ? clamp(wrap((far > 1.2 ? Math.atan2(dx, dz) : c) - c), -1.25, 1.25) : 0), hpit = live ? clamp(Math.atan2(b[1] - eye[1], Math.max(far, 1.5)), -0.75, 0.95) : 0; put(i, I.headY, c + hy); put(i, I.headP, hpit);
+    }
+    // the free arm is only ever reaching after something, so smooth its joints; then see where the hand came to
+    yield; soften(I.free, 3.2); for (let i = 0; i < N; i++) { frame(i / FPS, T); within(read(i, I.free, qf)); put(i, I.free, ...qf); put(i, I.off, ...toWorld(T, place(qf, s, O), F.G, -1)); }
+    // settle the head so nothing snaps
     for (const j of [I.headY, I.headP]) { const a = []; for (let i = 0; i < N; i++) { const z = data[i * POSE + j], p = a.at(-1) ?? z; a.push(p + clamp(z - p, -0.13, 0.13)); } const q = blur(a, 4); q.forEach((z, i) => { data[i * POSE + j] = z; }); }
-    return { ...pl, scale: s, data, swings: mine };
-  });
+    players.push({ ...pl, scale: s, data, swings: mine });
+  }
   // the ball in the server's hand before the toss
   const held = toss ? players.find(p => p.id === toss.by) : null;
   const ballAt = (t, out = [0, 0, 0]) => { if (held && t < toss.t) { const o = Math.min(N - 1, Math.max(0, Math.round(t * FPS))) * POSE + I.off; for (let j = 0; j < 3; j++) out[j] = held.data[o + j]; out[1] += 0.12; return out; } return ball.at(Math.min(t, ball.end), out); };

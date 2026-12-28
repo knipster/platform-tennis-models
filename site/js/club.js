@@ -2,7 +2,8 @@
 // Figures far from the camera are simpler and move less often, and courts out of the picture only keep time.
 import * as THREE from 'three';
 import { lit, DECK_H } from './kit.js';
-import { bake, FPS, POSE, I } from './play/motion.js';
+import { baking, FPS, POSE, I } from './play/motion.js';
+import { F, heading, place, poses, shoulders, toWorld } from './play/arm.js';
 import { Figure } from './play/figure.js';
 import { KITS } from './play/play.js';
 import { R } from './play/path.js';
@@ -18,16 +19,17 @@ export const PROGRAMMES = {
 
 /* ---------- points, worked out once and shared by every court */
 const READY = new WeakMap();
-// one player's worth of work at a time, so a long point can be prepared between frames. True when the point is ready
+// a few milliseconds of work at a time, so a long point can be prepared between frames. True when the point is ready
 export function prepare(point, all = false) {
   let k = READY.get(point); if (!k) READY.set(point, k = { players: [], toss: point.ball.find(e => e.type === 'toss') });
-  while (k.players.length < point.players.length) { const b = bake(point, point.players[k.players.length].id); k.players.push(b.players[0]); Object.assign(k, { length: b.length, frames: b.frames, ball: b.ball }); if (!all) break; }
+  while (k.players.length < point.players.length) { const step = (k.work ||= baking(point, point.players[k.players.length].id)).next(); if (!step.done) { if (all) continue; break; } k.work = null; const b = step.value; k.players.push(b.players[0]); Object.assign(k, { length: b.length, frames: b.frames, ball: b.ball }); if (!all) break; }
   if (k.ready || k.players.length < point.players.length) return !!k.ready;
   k.order = ORDER(k.players); k.held = k.toss ? k.players.findIndex(p => p.id === k.toss.by) : -1; return k.ready = true;
 }
+const burst = (point, all = false) => { const t = performance.now(); let ok; while (!(ok = prepare(point, all)) && performance.now() - t < 10); return ok; }; // about a frame's worth, for a court that is waiting
 const NAMES = Object.keys(KITS), ORDER = (P) => { const free = NAMES.map((_, i) => i), put = P.map(p => { const i = NAMES.indexOf(p.kit); return free.includes(i) ? free.splice(free.indexOf(i), 1)[0] : -1; }); return put.map(i => i < 0 ? free.shift() : i); }; // which of the court's four people plays each part
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-function sample(d, frames, t, out) { const u = clamp(t * FPS, 0, frames - 1.001), i = Math.floor(u), k = u - i, a = i * POSE, b = a + POSE; for (let j = 0; j < POSE; j++) out[j] = lerp(d[a + j], d[b + j], k); return out; }
+function sample(d, frames, t, out) { const u = clamp(t * FPS, 0, frames - 1.001), i = Math.floor(u), k = u - i, a = i * POSE, b = a + POSE; for (let j = 0; j < POSE; j++) out[j] = lerp(d[a + j], d[b + j], k); out[I.side] = d[(k < 0.5 ? a : b) + I.side]; return out; }
 
 /* ---------- between points: everybody walks to where the next one starts */
 const PACE = 4.6; // ft/s
@@ -39,8 +41,8 @@ export function between(from, to) { // four poses each, as [pose, scale, mirrore
   for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) { const p = go[i], q = go[j]; let best = gap(p, q), who = null, w = 0; for (let k = 0.4; best < 2.4 && k <= 3.2; k += 0.4) for (const g of p.D < q.D ? [p, q] : [q, p]) { const was = g.wait; g.wait = k; const m = gap(p, q); g.wait = was; if (m > best + 0.05) { best = m; who = g; w = k; } } if (who) who.wait = w; }
   const T = Math.max(...go.map(g => g.wait + g.T)) + 0.5, N = Math.ceil(T * FPS) + 1;
   const players = go.map((g) => {
-    const { A, B, s, m } = g, data = new Float32Array(N * POSE), way = Math.atan2(g.dx, g.dz), walks = g.D > 0.6; let yaw = A[I.chest];
-    const end = A[I.chest] + wrap(B[I.chest] - A[I.chest]), Y = [], F = [], pos = [];
+    const { A, B, s, m } = g, held = poses(s), was = A[I.side] || m, half = g.wait + g.T * 0.45, data = new Float32Array(N * POSE), way = Math.atan2(g.dx, g.dz), walks = g.D > 0.6; let yaw = A[I.chest];
+    const end = A[I.chest] + wrap(B[I.chest] - A[I.chest]), Y = [], pos = [];
     for (let i = 0; i < N; i++) {
       const t = i / FPS, u = (t - g.wait) / g.T, want = walks && u > -0.06 && u < 0.86 ? way : u >= 0.86 || !walks ? end : A[I.chest]; yaw += clamp(wrap(want - yaw), -1, 1) * (1 - Math.exp(-5.5 / FPS)); Y.push(yaw); pos.push(at(g, t));
     }
@@ -51,11 +53,17 @@ export function between(from, to) { // four poses each, as [pose, scale, mirrore
       const a = pos[Math.max(0, i - 1)], b = pos[Math.min(N - 1, i + 1)], sp = Math.hypot(b[0] - a[0], b[1] - a[1]) * FPS / 2, need = ft.map(q => { const [x, z, y] = spot(i + 6, q.e); return Math.hypot(x - q.x, z - q.z) + Math.abs(wrap(y - q.y)) * 0.5; });
       for (const j of need[0] > need[1] ? [0, 1] : [1, 0]) { const q = ft[j], o = ft[1 - j]; if (q.up || (o.up && i - o.up.i < o.up.n * 0.92) || need[j] < (i + 6 >= last ? 0.03 : 0.3 + sp * 0.16)) continue; const n = 22, [x, z, y] = spot(i + n + 12, q.e); q.up = { i, n, x0: q.x, z0: q.z, y0: q.y, x, z, dy: wrap(y - q.y) }; }
       for (const q of ft) if (q.up) { const u = (i - q.up.i) / q.up.n, k = sm(u); q.x = lerp(q.up.x0, q.up.x, k); q.z = lerp(q.up.z0, q.up.z, k); q.y = q.up.y0 + q.up.dy * k; q.h = Math.sin(Math.PI * u) * 0.17; q.p = Math.sin(Math.PI * Math.min(1, u * 1.5)) * 0.42 - (u > 0.67 ? 0.18 * Math.sin((u - 0.67) * 9.5) : 0); if (u >= 1) { q.up = null; q.h = q.p = 0; } }
-      const y = Y[i], f = [Math.sin(y), Math.cos(y)], r = [-Math.cos(y) * m, Math.sin(y) * m], stride = ((ft[0].x - ft[1].x) * f[0] + (ft[0].z - ft[1].z) * f[1]) * 0.3 * m, o = i * POSE, put = (j, ...v) => v.forEach((q, n) => { data[o + j + n] = q; }), L = (x, h, z) => [r[0] * x + f[0] * z, h, r[1] * x + f[1] * z], W = (x, h, z) => { const d = L(x, h, z); return [pos[i][0] + d[0], h, pos[i][1] + d[2]]; };
-      const bob = Math.abs(stride) * 0.12; put(I.pel, pos[i][0], 2.95 * s - bob, pos[i][1]); put(I.hip, y); put(I.chest, y + stride * 0.25 * m); put(I.lean, f[0] * (0.05 + sp * 0.02), f[1] * (0.05 + sp * 0.02)); ft.forEach((q, n) => put(n ? I.footR : I.footL, q.x, q.h, q.z, q.y, q.p));
-      put(I.pad, ...W(0.8, 2.1 * s, 0.6 + stride * 0.45)); put(I.ax, ...L(0.15, -0.35, 0.9)); put(I.face, ...L(-1, 0, 0.05)); put(I.off, ...W(-0.78, 2.38 * s, 0.2 - stride * 0.8)); put(I.headY, y); put(I.headP, 0.03);
+      const y = Y[i], f = [Math.sin(y), Math.cos(y)], stride = ((ft[0].x - ft[1].x) * f[0] + (ft[0].z - ft[1].z) * f[1]) * 0.3, t = i / FPS, side = t < half ? was : m, o = i * POSE, put = (j, ...v) => v.forEach((q, n) => { data[o + j + n] = q; });
+      const bob = Math.abs(stride) * 0.12; put(I.pel, pos[i][0], 2.95 * s - bob, pos[i][1]); put(I.hip, y); put(I.chest, y + stride * 0.25); put(I.lean, f[0] * (0.05 + sp * 0.02), f[1] * (0.05 + sp * 0.02)); ft.forEach((q, n) => put(n ? I.footR : I.footL, q.x, q.h, q.z, q.y, q.p));
+      put(I.headY, y); put(I.headP, 0.03);
+      // the arms hang and swing against the legs, the paddle by the leg. Someone who plays the next point with the other hand passes it over in front of them
+      const sw = clamp(stride * side, -0.5, 0.5), swap = was !== m ? 1 - sm((Math.abs(t - half) - 0.12) / 0.55) : 0; put(I.side, side); put(I.arm, ...held.rest); put(I.free, ...held.free); data[o + I.arm] += sw * 0.42; data[o + I.arm + 3] += Math.max(0, sw) * 0.3; data[o + I.free] -= sw * 0.7; data[o + I.free + 3] += Math.max(0, -sw) * 0.5;
+      if (swap > 0) for (let j = 0; j < 8; j++) { data[o + I.arm + j] = lerp(data[o + I.arm + j], held.pass[j], swap); data[o + I.free + j] = lerp(data[o + I.free + j], lerp(held.passFree[j], held.pass[j], 0.45 * Math.max(0, 1 - Math.abs(t - half) / 0.2)), swap); }
       // out of the last pose and into the first one
-      const t = i / FPS, k0 = 1 - sm(t / 0.7), k1 = sm((t - T + 0.7) / 0.7); for (const [Q, k] of [[A, k0], [B, k1]]) if (k > 0) for (let j = 0; j < POSE; j++) if (!(Q === A && j >= I.footL && j < I.pad)) { const v = data[o + j]; data[o + j] = v + (j === I.hip || j === I.chest || j === I.headY || j === I.footL + 3 || j === I.footR + 3 ? wrap(Q[j] - v) : Q[j] - v) * k; }
+      const k0 = 1 - sm(t / 0.85), k1 = sm((t - T + 0.7) / 0.7); for (const [Q, k] of [[A, k0], [B, k1]]) if (k > 0) for (let j = 0; j < POSE; j++) if (!(Q === A && j >= I.footL && j < I.pad) && j !== I.side) { const v = data[o + j]; data[o + j] = v + (j === I.hip || j === I.chest || j === I.headY || j === I.footL + 3 || j === I.footR + 3 ? wrap(Q[j] - v) : Q[j] - v) * k; }
+      // where that brings the paddle and the free hand
+      const T3 = shoulders(data[o], data[o + 1], data[o + 2], data[o + I.lean], data[o + I.lean + 1], data[o + I.chest], data[o + I.tip], s, data[o + I.side]), arm = (at) => { for (let j = 0; j < 8; j++) _arm[j] = data[o + at + j]; return place(_arm, s, _o); };
+      arm(I.arm); put(I.pad, ...toWorld(T3, _o, F.P)); put(I.ax, ...heading(T3, _o, F.a)); put(I.face, ...heading(T3, _o, F.f)); arm(I.free); put(I.off, ...toWorld(T3, _o, F.G, -1));
     }
     return data;
   });
@@ -69,7 +77,7 @@ function dress(i) { // the four kits of court i, in the order of KITS
   return NAMES.map((name, n) => { const k = { ...KITS[name] }, who = KITS[NAMES[(n + i) % 4]], team = TEAMS[(i * 2 + (n > 1 ? 1 : 0)) % TEAMS.length]; if (i) { for (const f of MAIN[name]) k[f] = team; if (k.gloveR === k.skin) k.gloveR = who.skin; k.skin = who.skin; k.hair = who.hair; } return k; });
 }
 const dot = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute float dark; varying vec2 u; varying float k; void main(){ u = uv*2.-1.; k = dark; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; varying float k; void main(){ float d = max(0., 1.-dot(u,u)); gl_FragColor = vec4(0.02,0.03,0.05, d*d*k); }' });
-const TR = 22, _m = new THREE.Matrix4(), _q = [0, 0, 0], _v = new THREE.Vector3(), _f = new THREE.Frustum(), _pose = new Float32Array(POSE);
+const TR = 22, _m = new THREE.Matrix4(), _q = [0, 0, 0], _arm = new Float64Array(8), _o = new Float64Array(F.N), _v = new THREE.Vector3(), _f = new THREE.Frustum(), _pose = new Float32Array(POSE);
 
 // a place on the court's own ruler, in the club
 const spot = (c, u, v) => c.turn ? [c.x + u * c.cs + v * c.sn, c.z - u * c.sn + v * c.cs] : [c.x + u, c.z + v];
@@ -105,8 +113,8 @@ export class Club {
   point(c) { return this.points[c.at].point; }
   start(c, k, t = 0) { c.walk = null; c.at = k; c.t = t; c.next = -1; this.few = null; if (k >= 0) { this.wanted = true; c.next = this.ask(c); } this.onchange?.(c); }
   // work out points that are wanted soon, a slice per call. True when every court has what it is playing
-  ready(all = false) { let ok = true; for (const c of this.courts) if (c.at >= 0 && !prepare(this.point(c), all)) { ok = false; break; } return ok; }
-  ahead() { const late = (f) => { for (const c of this.courts) { const p = this.points[c[f]]?.point; if (p && !READY.get(p)?.ready) return p; } }, now = late('at'); if (now) { prepare(now); return; } if (this.time - (this.last ?? -9) < 0.25) return; this.last = this.time; const soon = late('next'); if (soon) prepare(soon); else this.wanted = false; }
+  ready(all = false) { for (const c of this.courts) if (c.at >= 0 && !burst(this.point(c), all)) return false; return true; }
+  ahead() { const late = (f) => { for (const c of this.courts) { const p = this.points[c[f]]?.point; if (p && !READY.get(p)?.ready) return p; } }, now = late('at'); if (now) { burst(now); return; } if (this.time - (this.last ?? -9) < 0.08) return; this.last = this.time; const soon = late('next'); if (soon) prepare(soon); else this.wanted = false; }
   /* time */
   tick(dt) {
     this.time += dt; if (this.wanted) this.ahead();

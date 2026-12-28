@@ -1,5 +1,15 @@
 # Handoff
 
+## Arms, hands and swings (2026-12-28)
+
+- `site/js/play/arm.js` is new. An arm is seven joint angles and a grip, each kept inside what a person can do (`RANGE`). `place()` goes from angles to places, `solve()` from places to angles. Left-handers are the same arm in a mirror.
+- `strokes.js` says where the paddle should be at a few moments of each stroke, which way its handle and palm side point, how far the shoulders turn and tip, and where the free hand goes. The arm is worked out from that, starting at contact, and moves from joint angle to joint angle, so no joint can pass its range on the way.
+- The pose (`I` in `motion.js`) now carries both arms' angles and the side the paddle is on. `figure.js` draws the arm, then the hand on the end of it, then the paddle in the hand. Before, the hand was drawn from the paddle and the arm bent to meet it.
+- `baking()` in `motion.js` is `bake()` in slices of a few milliseconds, for the clubs. A player takes about three times as long to prepare as before, in smaller pieces.
+- Between points (`club.js`) the arms hang and swing. Someone who plays the next point with the other hand passes the paddle over in front of them.
+- `node tools/swingtest.mjs` needs nothing installed. It runs every stroke with either hand from low balls to high ones, and every player in every point, and fails on a joint past its range, a joint that turns faster than people's do, a hand, arm or paddle through the body, the wrong hand or the wrong side of the paddle, and a ball that is missed. `-v` lists everything.
+- The angles come from published ranges of motion and studies of tennis strokes. No paddle player was measured, so the look of each stroke is ours.
+
 ## The keyboard while exploring (2026-12-27)
 
 - In explore mode (`mode === 'orbit'` in `main.js`) the arrow keys turn the view in place and W A S D move along it, with Shift for double speed. Walk, watching a point and the fly-by are as they were.
