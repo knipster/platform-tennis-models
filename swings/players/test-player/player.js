@@ -23,7 +23,7 @@ export async function load(progress) {
   const { body, joints } = readGlb(await fetchAll(new URL('./character.glb', import.meta.url), progress)), root = new THREE.Group(), clips = {}, q = new THREE.Quaternion(), r = new THREE.Quaternion(); root.add(body); root.rotation.y = Math.PI;
   const B = binds(joints), bones = B.map((p, i) => { const b = new THREE.Bone(); b.name = BONES[i] + ' joint'; b.position.set(...p); body.add(b); return b; }), sk = new THREE.Skeleton(bones, B.map(p => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]))); body.traverse(o => { if (o.isSkinnedMesh) o.bind(sk, new THREE.Matrix4()); }); // one bone for each joint, all side by side: shots.js gives every joint's own place and turn
   return {
-    root, hands: { paddle: bones[6], free: bones[9] },
+    root, hands: { paddle: bones[6], free: bones[9] }, height: () => 5.8 * SIZE,
     clip(what, hand, level) {
       const S = MOVES[what] || shotFor(what, level), key = MOVES[what] ? what : what + level, c = clips[key] ||= bake(S, joints), m = hand === 'left' ? -1 : 1; // a left-hander is the same player in a mirror
       return { length: S.length, hit: S.hit ?? null, high: !!S.over || S.wave, ballSize: 0.125 * SIZE,

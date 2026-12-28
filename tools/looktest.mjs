@@ -3,7 +3,7 @@
 // node tools/looktest.mjs [-v] [a player, or range]          Needs three, from npm install.
 import { Matrix4, Vector3 } from 'three';
 import { LOOKS } from '../site/js/play/looks.js'; import { Player } from '../site/js/play/player.js'; import { AT, dress, J } from '../site/js/play/body/person.js'; import { SWINGS, STROKES } from '../site/js/play/strokes.js'; import { POSE, FPS, I } from '../site/js/play/motion.js'; import { NAMES } from '../site/js/play/picks.js';
-import { LEVELS, suits, heightOf, oneSwing } from '../swings/js/setup.js'; import { look as joints } from './swingtest.mjs';
+import { LEVELS, suits, heightOf, oneSwing } from '../swings/js/setup.js'; import { looksText } from '../swings/js/looks-file.js'; import { readFileSync } from 'node:fs'; import { look as joints } from './swingtest.mjs';
 const EL = AT.E, WR = AT.W, ids = Object.keys(SWINGS).filter(id => STROKES.includes(SWINGS[id].stroke)), wordy = process.argv.includes('-v'), only = process.argv.slice(2).find(q => q[0] !== '-'), inv = new Matrix4(), p = new Vector3(), q = new Vector3();
 // A thick top gives way under an arm, and a hand may brush the paddle.
 // how far a point is under the clothes of the trunk, in feet, in the player's own resting space
@@ -24,6 +24,7 @@ export function tryAll(look, body = new Player(look, null, 0), step = 2) {
   return { n, out, deep };
 }
 if (process.argv[1]?.endsWith('looktest.mjs')) {
+  if (looksText(LOOKS) !== readFileSync(new URL('../site/js/play/looks.js', import.meta.url), 'utf8')) { console.log('FAIL swings/js/looks-file.js no longer writes looks.js as it is in the repo'); process.exit(1); }
   let bad = 0, n = 0; const say = (name, r) => { n += r.n; const f = Object.entries(r.out); bad += f.length; console.log(f.length ? 'FAIL' : 'ok  ', name, `${r.n} swings`, f.map(([k, v]) => `\n       ${k}: ${v}`).join('')); if (wordy) console.log('       deepest, in inches: ' + Object.entries(r.deep).map(([k, v]) => `${k} ${(v * 12).toFixed(1)}`).join(', ')); };
   for (const k in LOOKS) if (!only || only === k) say(LOOKS[k].name, tryAll(LOOKS[k]));
   const range = only?.match(/^range(\d)?/); if (!only || range) { // every height the test page can set, a tenth of a foot at a time, on three very different builds. range0 to range3 does a quarter of them

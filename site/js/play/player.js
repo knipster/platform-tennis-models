@@ -76,7 +76,8 @@ export class Player {
     const m = this.mesh = new THREE.SkinnedMesh(this.made.g, material()); m.bindMode = 'detached'; m.bind(this.bones, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m); this.head = new THREE.Object3D(); this.handR = new THREE.Object3D(); this.handL = new THREE.Object3D(); this.pad = new THREE.Object3D(); this.root.add(this.head, this.handR, this.handL, this.pad);
     this.sway = { v: V(), a: V(), t: -1 }; this.q = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.q[n] = Q(); this.c = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.c[n] = V();
   }
-  set(look) { const e = geometryOf(look, this.detail), was = this.made; this.made = e; this.mesh.geometry = e.g; this.look = this.kit = look; this.s = (look.height || 5.8) / 5.8; letGo(was); }
+  // another look, and if need be another level of detail
+  set(look, detail = this.detail) { this.detail = detail; const e = geometryOf(look, detail), was = this.made; this.made = e; this.mesh.geometry = e.g; this.look = this.kit = look; this.s = (look.height || 5.8) / 5.8; letGo(was); }
   // joint j takes what rested at b to c, turned by q
   put(j, q, b, c, stretch = 1) { const s = this.s, M = m1.makeRotationFromQuaternion(q), e = M.elements, a = this.bones.boneMatrices, o = j * 16; for (let k = 0; k < 12; k++) a[o + k] = k % 4 === 3 ? 0 : e[k] * s * stretch; v1.copy(b).applyQuaternion(q).multiplyScalar(s * stretch); a[o + 12] = c.x - v1.x; a[o + 13] = c.y - v1.y; a[o + 14] = c.z - v1.z; a[o + 15] = 1; }
   // where joint j now has a point that rested at p

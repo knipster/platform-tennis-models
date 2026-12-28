@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Paddle swing test page</title>
-<meta name="description" content="Try every named swing on every player, and pick which player uses which.">
+<meta name="claude:search" content="A 3D test page for platform tennis players and their swings. Pick a player, or everyone side by side, then a stroke and a named swing, and watch it from any angle, slowly or a frame at a time. A panel changes a player’s height, build, face, hair, headwear, clothes, shoes and paddle, and copies the settings out.">
+<meta name="description" content="Try every named swing on every player, pick which player uses which, and change what the players look like.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600&display=swap">
@@ -12,10 +13,12 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--ground);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-header{position:fixed;left:0;top:0;padding:12px 14px;pointer-events:none;width:min(440px,100vw)}
-h1{margin:0 0 8px;font:700 clamp(24px,4vw,34px)/1.05 "Barlow Condensed",sans-serif}
+header{position:fixed;left:0;top:0;padding:12px 14px;pointer-events:none;width:min(760px,100vw)}
+h1{margin:0;font:700 clamp(24px,4vw,34px)/1.05 "Barlow Condensed",sans-serif}
 header p{margin:0;font-variant-numeric:tabular-nums}#says{font-weight:600}
-#top,#models{display:flex;gap:8px}#top>*{pointer-events:auto}#picks{margin-left:auto;box-shadow:inset 0 0 0 2px var(--ink)}#now{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:4px;background:#e8b64ad9}
+#top{display:flex;gap:8px;align-items:center;margin-bottom:8px}#top button,#models{pointer-events:auto}#top h1{margin-right:auto}#picks,#dress{box-shadow:inset 0 0 0 2px var(--ink)}
+#models{display:flex;gap:8px;justify-content:flex-start;margin:0 -14px;padding:3px 14px}#now{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:4px;background:#e8b64ad9}
+#tags span{position:fixed;left:0;top:0;padding:1px 7px;border-radius:4px;background:#fffaf0e6;font:600 14px/1.35 Barlow,system-ui,sans-serif;text-align:center;white-space:nowrap;pointer-events:none}
 #wait{position:fixed;left:20px;right:20px;top:42%;max-width:320px;margin:auto;text-align:center;pointer-events:none}
 [hidden]{display:none!important}
 footer{position:fixed;left:0;right:0;bottom:0;display:grid;gap:8px;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
@@ -29,11 +32,19 @@ button[aria-pressed=true]{background:var(--ink);color:var(--paper)}button[aria-d
 #play{background:var(--deck);color:#fff;width:80px}
 input[type=range]{flex:1;max-width:460px;height:44px;margin:0;accent-color:var(--deck);cursor:pointer}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#looks{position:fixed;right:0;top:0;bottom:0;width:340px;display:flex;flex-direction:column;gap:8px;padding:12px 14px max(12px,env(safe-area-inset-bottom));background:var(--ground);box-shadow:-2px 0 0 var(--ink)}
+#looks h2{margin:0;font:700 24px/1.1 "Barlow Condensed",sans-serif}#looks .head,#looks .acts{display:flex;gap:8px;align-items:center;margin:0;flex:none}#looks .head button{margin-left:auto}#looks p{margin:0;font-size:14px}
+#body{display:contents}.tabs{flex:none;margin:0 -14px;padding:3px 14px;display:flex;gap:6px;justify-content:flex-start}.set{flex:1;overflow-y:auto;overscroll-behavior:contain;margin:0 -14px;padding:2px 14px}
+.one{display:flex;align-items:center;gap:10px;min-height:48px;flex-wrap:wrap}.one>label,.one>span{flex:0 0 92px;line-height:1.15}.one input[type=range]{flex:1;min-width:90px}.one output{flex:0 0 40px;text-align:right;font-variant-numeric:tabular-nums}.one.tall{padding:6px 0}.one .chips{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
+input[type=color]{width:64px;height:44px;padding:4px;border:0;border-radius:4px;background:var(--paper);cursor:pointer}.dot{min-width:0;width:44px;flex:0 1 44px;padding:0;position:relative}.dot[aria-pressed=true]::after{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--tick)}
+#looks-text{width:100%;height:90px;flex:none;border:0;border-radius:4px;background:var(--paper);color:var(--ink);font:13px/1.4 ui-monospace,Menlo,monospace}
+.dressing footer{right:340px}.dressing header{width:min(760px,calc(100vw - 340px))}
+@media(max-width:760px){#looks{left:0;width:auto;top:auto;height:52dvh;gap:6px;box-shadow:0 -2px 0 var(--ink)}.dressing footer{display:none}.dressing header{width:100vw}#looks #where{display:none}}
 dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;border:0;border-radius:6px;background:var(--ground);color:var(--ink);overflow:auto;overscroll-behavior:contain}dialog::backdrop{background:#1b2438b3}
 dialog h2{margin:0;font:700 28px/1.1 "Barlow Condensed",sans-serif}dialog p{margin:8px 0 12px;max-width:60ch}
 dialog label{display:grid;grid-template-columns:8.5em 1fr;gap:10px;align-items:center;margin:6px 0}dialog input{width:100%;font-size:16px}
 dialog textarea{width:100%;height:120px;margin-top:10px;padding:10px;border:0;border-radius:4px;background:var(--paper);color:var(--ink);font:13px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}#copy{background:var(--deck);color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}#copy,#copy-looks,#undress{background:var(--deck);color:#fff}
 @media(max-width:480px){button,select{padding:0 11px;font-size:15px}select{padding:0 18px 0 9px;font-size:16px;background-position:right 6px center;flex:1 1 0}footer{gap:5px}footer>div{gap:6px}#play{width:72px;padding:0}}
 @media(max-height:480px){#when,h1{display:none}footer{gap:3px}button,select{min-height:40px}}
 </style>
@@ -41,17 +52,22 @@ dialog textarea{width:100%;height:120px;margin-top:10px;padding:10px;border:0;bo
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="3D paddle player making the chosen swing. Arrow keys turn the view"></canvas>
-<header><h1>Paddle swings</h1><div id="top"><div id="models" role="group" aria-label="Player"></div><button id="picks">Picks</button></div><div id="now"><p id="says" role="status"></p><p id="when"></p></div></header>
+<header><div id="top"><h1>Paddle players</h1><button id="dress">Looks</button><button id="picks">Picks</button></div><div id="models" class="row" role="group" aria-label="Player"></div><div id="now"><p id="says" role="status"></p><p id="when"></p></div></header>
+<div id="tags" aria-hidden="true"></div>
 <div id="wait" role="status"><p id="msg">Warming up</p></div>
 <footer>
 <div class="row" id="strokes" role="group" aria-label="Stroke"></div>
 <div class="row" id="swings" role="group" aria-label="Swing for this stroke"></div>
 <div role="group" aria-label="View, hand and ball">
-<select id="view" aria-label="View"><option value="whole">Whole player</option><option value="paddle">Paddle hand</option><option value="free">Free hand</option><option value="front">Front</option><option value="side">Side</option><option value="back">Back</option></select>
+<select id="view" aria-label="View"><option value="whole">Whole player</option><option value="paddle">Paddle hand</option><option value="free">Free hand</option><option value="head">Face</option><option value="feet">Shoes</option><option value="front">Front</option><option value="side">Side</option><option value="back">Back</option></select>
 <select id="hand" aria-label="Right-handed or left-handed"><option value="right">Right-handed</option><option value="left">Left-handed</option></select>
 <select id="ball" aria-label="Height of the ball"><option value="low">Low ball</option><option value="middle">Middle ball</option><option value="high">High ball</option></select></div>
 <div role="group" aria-label="Playback"><button id="play">Pause</button><button data-step="-1" aria-label="One frame back">◀</button><input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="Moment in the swing"><button data-step="1" aria-label="One frame on">▶</button><button id="slow" aria-pressed="false">Slow</button></div>
 </footer>
+<aside id="looks" hidden aria-labelledby="looks-title"><div class="head"><h2 id="looks-title">Looks</h2><button id="undress">Done</button></div>
+<div id="body"></div>
+<p id="where">Changes stay in this browser. To use them on the courts, copy them over everything in <b>site/js/play/looks.js</b>, or paste them to Claude in the chat.</p>
+<div class="acts"><button id="copy-looks">Copy looks</button><button id="plain">Start over</button></div><p id="said" role="status"></p><textarea id="looks-text" hidden readonly aria-label="Text for looks.js" spellcheck="false"></textarea></aside>
 <dialog id="sheet" aria-labelledby="sheet-title"><h2 id="sheet-title">Picks and names</h2>
 <p id="keep">The swings you pick and the names you type here stay in this browser, on this device. They don’t change the repo or the courts.</p>
 <div id="names"></div>

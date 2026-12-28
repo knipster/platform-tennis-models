@@ -16,3 +16,7 @@ export function oneSwing(id, h, hand = 'right', height = 5.8) {
   const b = bake({ length: T + 2.3, players: [{ id: 'A', end: 'near', hand, height, swings: picks, track }, { id: 'B', end: 'far', hand: 'right', height: 5.8, track: [[0, 0, -18], [4, 0, -18]] }], ball: [...lead, { t: T, type: 'hit', by: 'A', stroke, at }, { t: T + (lob ? 1.9 : over ? 0.36 : 0.55), type: 'bounce', at: [0, 0.104, end] }, { t: T + (lob ? 2.2 : 1.4), type: 'dead', at: [0, 0.104, end - 8] }] }, 'A');
   return { b, d, x, z, at, stroke };
 }
+// a player waiting for a ball that never comes
+export function waiting(hand = 'right', height = 5.8) {
+  const L = 8, b = bake({ length: L, players: [{ id: 'A', end: 'near', hand, height, track: [[0, 0, 8], [L, 0, 8]] }, { id: 'B', end: 'far', hand: 'right', height: 5.8, track: [[0, 0, -18], [L, 0, -18]] }], ball: [{ t: 0, type: 'hit', by: 'B', stroke: 'forehand', at: [0, 3, -16] }, { t: 5.9, type: 'bounce', at: [0, 0.104, 1] }, { t: 7, type: 'dead', at: [0, 0.104, 12] }] }, 'A'); return { b, x: 0, z: 8 };
+}
