@@ -9,7 +9,7 @@ const ring = (at, a, b, R, r, q, color, weight, surf = METAL) => outward(sheet((
 export function headAccessories(look, H, q, ear, L) {
   const a = [], W = { [J.head]: 1 };
   if (on(look.earrings) && ear) for (const s of [1, -1]) { // hung from the lobe, in line with the ear
-    const e = look.earrings, c = L(e.color, '#d9b04a'), { p, back } = ear(s), k = clamp(e.size ?? 0.5); if (e.style === 'studs') { a.push(ball(p, Array(3).fill(0.009 + 0.009 * k), c, W, n3(q, 5, 10, 16), n3(q, 3, 6, 10), METAL)); continue; }
+    const e = look.earrings, c = L(e.color, '#d9b04a'), { p, back } = ear(s), k = clamp(e.size ?? 0.5); if (e.style === 'studs') { a.push(ball(add(p, [s * (0.004 + 0.003 * k), 0, 0]), Array(3).fill(0.009 + 0.009 * k), c, W, n3(q, 5, 10, 16), n3(q, 3, 6, 10), METAL)); continue; }
     const R = 0.026 + 0.062 * k; a.push(ring(add(p, [s * 0.004, -R + 0.006, 0]), back, [0, 1, 0], R, 0.0052 + 0.0022 * k, q, c, W));
   }
   if (on(look.glasses)) a.push(...glasses(look.glasses, H, q, W, L)); return a;
@@ -39,7 +39,7 @@ export function watch(look, q, frame, thick, L) {
 
 /* ---------- round the neck. neck(w, y): the skin; cloth(x, y): the chest of the top; N: the neckline; open: how far round the front a chain can come out over it */
 export function necklace(look, q, { neck, cloth, N, open, onNeck, onChest }, L) {
-  const e = look.necklace; if (!on(e)) return []; const c = L(e.color, '#d9b04a'), k = clamp(e.length ?? 0.4), a = [], beads = e.style === 'beads', r = beads ? 0.0115 : 0.0050, high = k < 0.12, w0 = open, low = high ? 0 : 0.07 + 0.52 * k, half = Math.asin(clamp(sin(w0) * N.r / (N.r + 0.02), -1, 1)), M = n3(q, 7, 15, 26), pts = [], wt = [];
+  const e = look.necklace; if (!on(e)) return []; const c = L(e.color, '#d9b04a'), k = clamp(e.length ?? 0.4), a = [], beads = e.style === 'beads', r = beads ? 0.0115 : 0.0050, high = k < 0.12, w0 = open, low = high ? 0 : 0.07 + 0.52 * k, half = Math.asin(clamp(sin(w0) * N.r / (N.r + 0.02), -1, 1)), M = n3(q, 8, 16, 26), pts = [], wt = [];
   const put = (p, w) => { pts.push(p); wt.push(w); }, yb = 4.965, yf = high ? 4.900 : N.y(w0) + 0.022; if (high) { for (let i = 0; i <= 2 * M; i++) { const w = lerp(PI, -PI, i / (2 * M)); put(neck(w, yb - (yb - yf) * (0.5 + 0.5 * cos(w)), r + 0.002), onNeck); } }
   else { for (let i = 0; i < M; i++) { const t = i / M, w = lerp(PI, w0, t); put(neck(w, lerp(yb, yf, t ** 1.5), r + 0.002), onNeck); } const X = sin(half) * N.r; for (let i = 0; i <= M; i++) { const t = i / M * 2 - 1, y = N.y(w0 * t) - low * (1 - abs(t) ** 2.2); put(cloth(-X * t * (1 + 0.25 * bump(t, 0.6, 0.3) * k), y, r + (abs(t) > 0.85 ? 0.022 : 0.012)), onChest); } for (let i = M - 1; i >= 0; i--) { const t = i / M, w = -lerp(PI, w0, t); put(neck(w, lerp(yb, yf, t ** 1.5), r + 0.002), onNeck); } }
   const near = (p) => { let b = 0, d = 9; pts.forEach((g, i) => { const m = hyp(...sub(g, p)); if (m < d) { d = m; b = i; } }); return wt[b](pts[b]); };

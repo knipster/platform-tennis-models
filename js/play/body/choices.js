@@ -1,7 +1,7 @@
 // Every choice for the settings in ../looks.js that are a word, and the range of those that are a number.
 export const CHOICES = {
   figure: ['man', 'woman'],
-  mouth: ['closed', 'open'],
+  mouth: ['relaxed', 'smile', 'open smile'],
   beard: ['none', 'short', 'goatee', 'full', 'mustache'],
   'hair.style': ['none', 'buzz', 'crop', 'swept', 'receding', 'curly', 'afro', 'bob', 'long', 'ponytail', 'bun', 'braid'],
   'headwear.style': ['none', 'beanie', 'pom beanie', 'cap', 'two-tone cap', 'visor', 'headband', 'ear warmer'],
