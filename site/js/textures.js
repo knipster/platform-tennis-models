@@ -43,7 +43,7 @@ function normalFrom(w, h, hf, strength) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) H[y * w + x] = hf((x + 0.5) / w, (y + 0.5) / h);
   return make(w, h, (u, v, x, y) => {
     const dx = (H[y * w + (x + 1) % w] - H[y * w + (x + w - 1) % w]) * strength, dy = (H[((y + 1) % h) * w + x] - H[((y + h - 1) % h) * w + x]) * strength;
-    const l = 1 / Math.hypot(dx, dy, 1); return [0.5 - dx * l * 0.5, 0.5 - dy * l * 0.5, 0.5 + l * 0.5];
+    const l = 1 / Math.sqrt(dx * dx + dy * dy + 1); return [0.5 - dx * l * 0.5, 0.5 - dy * l * 0.5, 0.5 + l * 0.5];
   }, { srgb: false });
 }
 
@@ -57,13 +57,13 @@ export function hexWire(size = 512) {
     segs.push([c, y, c, y + T, 1], [c, y + T, c + 0.5, y + T + L, 0], [c, y + T, c - 0.5, y + T + L, 0]);
     segs.push([c + 0.5, y + T + L, c + 0.5, y + 2 * T + L, 1], [c + 0.5, y + 2 * T + L, c, y + P, 0], [c + 0.5, y + 2 * T + L, c + 1, y + P, 0]);
   }
-  const px = 4 / size;
-  return make(size, size, (u, v) => {
-    const X = u * 4, Y = v * 2 * P; let a = 0, s = 0.7;
-    for (const [x0, y0, x1, y1, tw] of segs) {
-      if (X < Math.min(x0, x1) - 0.1 || X > Math.max(x0, x1) + 0.1 || Y < Math.min(y0, y1) - 0.1 || Y > Math.max(y0, y1) + 0.1) continue;
+  const px = 4 / size; let row = [], at = -1; // only the wires that cross this row of the picture
+  return make(size, size, (u, v, x, y) => {
+    const X = u * 4, Y = v * 2 * P; let a = 0, s = 0.7; if (y !== at) { at = y; row = segs.filter(([, y0, , y1]) => Y >= Math.min(y0, y1) - 0.1 && Y <= Math.max(y0, y1) + 0.1); }
+    for (let i = 0; i < row.length; i++) {
+      const q = row[i], x0 = q[0], y0 = q[1], x1 = q[2], y1 = q[3], tw = q[4]; if (X < Math.min(x0, x1) - 0.1 || X > Math.max(x0, x1) + 0.1) continue;
       const dx = x1 - x0, dy = y1 - y0, t = clamp(((X - x0) * dx + (Y - y0) * dy) / (dx * dx + dy * dy));
-      const ex = X - x0 - dx * t, ey = Y - y0 - dy * t, d = Math.hypot(ex, ey);
+      const ex = X - x0 - dx * t, ey = Y - y0 - dy * t, d = Math.sqrt(ex * ex + ey * ey);
       const rad = tw ? 0.052 + 0.010 * Math.cos(t * Math.PI * 6) : 0.032;
       const cov = clamp((rad - d) / px + 0.5);
       if (cov > a) { a = cov; const side = (ex - ey * 0.4) / rad; s = 0.72 - 0.34 * side + (tw ? 0.22 * Math.sin(t * Math.PI * 6 + ex * 34) : 0); }
@@ -114,17 +114,19 @@ export function shingles(size = 512) {
 export function stone(size = 512) {
   const r = rng(12), n = 7, pts = [], big = fbm(16, 16, 81, 3);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pts.push([(i + 0.5 + (r() - 0.5) * 0.75 + (j % 2) * 0.4) / n, (j + 0.5 + (r() - 0.5) * 0.6) / n, r(), r()]);
-  const near = (u, v) => {
-    let a = 9, b = 9, id = 0;
-    for (let k = 0; k < pts.length; k++) { let dx = Math.abs(u - pts[k][0]) % 1, dy = Math.abs(v - pts[k][1]) % 1; dx = Math.min(dx, 1 - dx) * 0.8; dy = Math.min(dy, 1 - dy) * 1.25; const d = Math.hypot(dx, dy); if (d < a) { b = a; a = d; id = k; } else if (d < b) b = d; }
-    return [b - a, id];
-  };
-  const cache = new Map(), q = (u, v) => { const k = Math.round(u * size) * 9999 + Math.round(v * size); let c = cache.get(k); if (!c) cache.set(k, c = near(u, v)); return c; };
+  // for each spot in the picture: which stone it's on, and how much nearer that one is than the next. Worked out once, since both pictures ask
+  const N = pts.length, PX = Float64Array.from(pts, p => p[0]), PY = Float64Array.from(pts, p => p[1]), edge = new Float64Array(size * size), id = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = (x + 0.5) / size, v = (y + 0.5) / size; let a = 81, b = 81, on = 0;
+    for (let k = 0; k < N; k++) { let dy = Math.abs(v - PY[k]); if (dy >= 1) dy -= 1; if (dy > 0.5) dy = 1 - dy; dy *= 1.25; const yy = dy * dy; if (yy >= b) continue; let dx = Math.abs(u - PX[k]); if (dx >= 1) dx -= 1; if (dx > 0.5) dx = 1 - dx; dx *= 0.8; const d = dx * dx + yy; if (d < a) { b = a; a = d; on = k; } else if (d < b) b = d; }
+    edge[y * size + x] = Math.sqrt(b) - Math.sqrt(a); id[y * size + x] = on;
+  }
+  const q = (u, v) => { const i = Math.floor(v * size) * size + Math.floor(u * size); return [edge[i], id[i]]; };
   const t = {
     map: make(size, size, (u, v) => { const [e, id] = q(u, v), m = smooth(0.008, 0.024, e), p = pts[id], l = lerp(0.3, 0.42 + 0.34 * p[2], m) * (0.8 + 0.4 * big(u, v)), w = (p[3] - 0.5) * 0.12 * m; return [l * (1 + w), l * (0.985 + w * 0.3), l * (0.95 - w)]; }),
     normal: normalFrom(size, size, (u, v) => { const [e] = q(u, v); return smooth(0, 0.045, e) * 0.9 + 0.2 * big(u, v); }, 3),
   };
-  cache.clear(); return t;
+  return t;
 }
 export function snowNormal(size = 256) { const a = fbm(4, 4, 91, 5), b = fbm(20, 20, 95, 2); return normalFrom(size, size, (u, v) => a(u, v) * 1.6 + b(u, v) * 0.12, 4); }
 

@@ -32,12 +32,12 @@ export class View {
   choose(i) { if (i === (this.pick || 0)) return; this.pick = i; if (this.site?.courts.length === 1) { this.plays.forEach(p => p.dispose()); this.plays = []; this.playT = 0; this.setPlayers(this.players); } }
   playAt(t) { this.playT = t; for (const p of this.plays) p.set(t); }
   // while the place is still hidden: have the graphics card prepare everything in it, wherever it stands, so that nothing waits for that once it shows. pause: lets the page breathe
-  begin() { if (!this.extra && this.club) { this.extra = nobody(this.site.courts.length === 1); this.site.courts[0].group.add(...this.extra); } this.r.compile(this.scene, this.cam); }
+  begin() { if (this.club) { this.extra ||= nobody(); for (const m of this.extra) m.castShadow = this.club.cast; this.site.courts[0].group.add(...this.extra); } this.r.compile(this.scene, this.cam); }
   async warm(pause) {
     const r = this.r, gl = r.getContext(), from = performance.now(), late = () => performance.now() - from > 15000, still = [];
     this.begin(); while (r.info.programs.some(p => !p.isReady()) && !late()) await pause();
     this.scene.traverseVisible(o => { if (o.frustumCulled) { o.frustumCulled = false; still.push(o); } }); r.shadowMap.needsUpdate = true; this.render(); for (const o of still) o.frustumCulled = true;
-    for (const m of this.extra || []) { m.removeFromParent(); m.geometry.dispose(); m.skeleton.dispose(); } this.extra = null;
+    this.extra?.forEach(m => m.removeFromParent());
     r.shadowMap.needsUpdate = true; this.render(); const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); while (gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED && !late()) await pause(); gl.deleteSync(done);
   }
   dispose(root) { root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); }
