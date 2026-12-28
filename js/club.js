@@ -1,11 +1,11 @@
 // Play on every court of a club at once. Each court has a programme, which is asked for the next point whenever one ends.
-// Figures far from the camera are simpler and move less often, and courts out of the picture only keep time.
+// Players far from the camera are simpler and move less often, and courts out of the picture only keep time.
 import * as THREE from 'three';
 import { lit, DECK_H } from './kit.js';
-import { baking, FPS, POSE, I } from './play/motion.js';
-import { F, heading, place, poses, shoulders, toWorld } from './play/arm.js';
-import { Figure } from './play/figure.js';
-import { KITS } from './play/play.js';
+import { FPS, POSE, I } from './play/motion.js';
+import { F, heading, inside, place, poses, shoulders, toWorld } from './play/arm.js';
+import { Player } from './play/player.js';
+import { deal, dismiss, factsOf, gather, lookOf, shaped, toil } from './play/crew.js';
 import { R } from './play/path.js';
 import { textPlate } from './textures.js';
 
@@ -17,20 +17,14 @@ export const PROGRAMMES = {
   none: () => -1,
 };
 
-/* ---------- points, worked out once and shared by every court */
-const READY = new WeakMap();
-// a few milliseconds of work at a time, so a long point can be prepared between frames. True when the point is ready
-export function prepare(point, all = false) {
-  let k = READY.get(point); if (!k) READY.set(point, k = { players: [], toss: point.ball.find(e => e.type === 'toss') });
-  while (k.players.length < point.players.length) { const step = (k.work ||= baking(point, point.players[k.players.length].id)).next(); if (!step.done) { if (all) continue; break; } k.work = null; const b = step.value; k.players.push(b.players[0]); Object.assign(k, { length: b.length, frames: b.frames, ball: b.ball }); if (!all) break; }
-  if (k.ready || k.players.length < point.players.length) return !!k.ready;
-  k.order = ORDER(k.players); k.held = k.toss ? k.players.findIndex(p => p.id === k.toss.by) : -1; return k.ready = true;
-}
-const burst = (point, all = false) => { const t = performance.now(); let ok; while (!(ok = prepare(point, all)) && performance.now() - t < 10); return ok; }; // about a frame's worth, for a court that is waiting
-const NAMES = Object.keys(KITS), ORDER = (P) => { const free = NAMES.map((_, i) => i), put = P.map(p => { const i = NAMES.indexOf(p.kit); return free.includes(i) ? free.splice(free.indexOf(i), 1)[0] : -1; }); return put.map(i => i < 0 ? free.shift() : i); }; // which of the court's four people plays each part
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function sample(d, frames, t, out) { const u = clamp(t * FPS, 0, frames - 1.001), i = Math.floor(u), k = u - i, a = i * POSE, b = a + POSE; for (let j = 0; j < POSE; j++) out[j] = lerp(d[a + j], d[b + j], k); out[I.side] = d[(k < 0.5 ? a : b) + I.side]; return out; }
 
+// is this arm inside the trunk or the head, or up against the other one (which is mirrored: its x runs the other way)?
+function bumps(o, s, other) {
+  if (inside(o[3], o[4], o[5], s, 0) > 0.03 || inside((o[3] + o[6]) / 2, (o[4] + o[7]) / 2, (o[5] + o[8]) / 2, s, 0.04) > 0.03 || inside(o[6], o[7], o[8], s, 0.02) > 0.03 || inside(o[9], o[10], o[11], s, 0.02) > 0.03) return true; if (!other) return false;
+  for (let i = 0; i <= 5; i++) for (let j = 0; j <= 5; j++) { let d = 0; for (let k = 0; k < 3; k++) { const a = o[3 + k] + (o[6 + k] - o[3 + k]) * i / 5, b = (other[3 + k] + (other[6 + k] - other[3 + k]) * j / 5) * (k ? 1 : -1); d += (a - b) ** 2; } if (d < (0.27 * s) ** 2) return true; } return false;
+}
 /* ---------- between points: everybody walks to where the next one starts */
 const PACE = 4.6; // ft/s
 export function between(from, to) { // four poses each, as [pose, scale, mirrored]
@@ -61,74 +55,82 @@ export function between(from, to) { // four poses each, as [pose, scale, mirrore
       if (swap > 0) for (let j = 0; j < 8; j++) { data[o + I.arm + j] = lerp(data[o + I.arm + j], held.pass[j], swap); data[o + I.free + j] = lerp(data[o + I.free + j], lerp(held.passFree[j], held.pass[j], 0.45 * Math.max(0, 1 - Math.abs(t - half) / 0.2)), swap); }
       // out of the last pose and into the first one
       const k0 = 1 - sm(t / 0.85), k1 = sm((t - T + 0.7) / 0.7); for (const [Q, k] of [[A, k0], [B, k1]]) if (k > 0) for (let j = 0; j < POSE; j++) if (!(Q === A && j >= I.footL && j < I.pad) && j !== I.side) { const v = data[o + j]; data[o + j] = v + (j === I.hip || j === I.chest || j === I.headY || j === I.footL + 3 || j === I.footR + 3 ? wrap(Q[j] - v) : Q[j] - v) * k; }
-      // where that brings the paddle and the free hand
-      const T3 = shoulders(data[o], data[o + 1], data[o + 2], data[o + I.lean], data[o + I.lean + 1], data[o + I.chest], data[o + I.tip], s, data[o + I.side]), arm = (at) => { for (let j = 0; j < 8; j++) _arm[j] = data[o + at + j]; return place(_arm, s, _o); };
-      arm(I.arm); put(I.pad, ...toWorld(T3, _o, F.P)); put(I.ax, ...heading(T3, _o, F.a)); put(I.face, ...heading(T3, _o, F.f)); arm(I.free); put(I.off, ...toWorld(T3, _o, F.G, -1));
+    }
+    // an arm on its way between two poses may cut through the body or the other arm: it swings out as far as it must, and eases there and back
+    const trunk = (o) => shoulders(data[o], data[o + 1], data[o + 2], data[o + I.lean], data[o + I.lean + 1], data[o + I.chest], data[o + I.tip], s, data[o + I.side]), load = (o, at, more = 0) => { for (let j = 0; j < 8; j++) _arm[j] = data[o + at + j]; _arm[1] += more; return place(_arm, s, at === I.arm ? _o : _o2); };
+    for (const at of [I.free, I.arm]) {
+      const need = new Float32Array(N); let any = false; for (let i = 0; i < N; i++) { const o = i * POSE, other = load(o, at === I.free ? I.arm : I.free); let k = 0; while (k < 0.9 && bumps(load(o, at, k), s, at === I.free ? other : null)) k += 0.04; if (k) { need[i] = k; any = true; } }
+      if (any) { const W = 14, far = need.map((_, i) => { let m = 0; for (let j = Math.max(0, i - W); j <= Math.min(N - 1, i + W); j++) m = Math.max(m, need[j]); return m; }); for (let i = 0; i < N; i++) { let v = 0; for (let j = -W; j <= W; j++) v += far[clamp(i + j, 0, N - 1)]; data[i * POSE + at + 1] += v / (2 * W + 1) * sm(Math.min(i, N - 1 - i) / 10); } }
+    }
+    for (let i = 0; i < N; i++) { // where that brings the paddle and the free hand
+      const o = i * POSE, T3 = trunk(o), put = (j, ...v) => v.forEach((q, n) => { data[o + j + n] = q; });
+      load(o, I.arm); put(I.pad, ...toWorld(T3, _o, F.P)); put(I.ax, ...heading(T3, _o, F.a)); put(I.face, ...heading(T3, _o, F.f)); load(o, I.free); put(I.off, ...toWorld(T3, _o2, F.G, -1));
     }
     return data;
   });
   return { T, frames: N, players };
 }
 
-/* ---------- who is on which court */
-// team colours, two to a court, so that neighbouring courts look different
-const TEAMS = ['#1f3150', '#8e3027', '#23503d', '#a8742a', '#55324f', '#1f5c69', '#42464c', '#a5502b'], MAIN = { navy1: ['top'], navy2: ['cap', 'top', 'sleeve', 'stripe'], red1: ['cap', 'top', 'sleeve', 'stripe'], red2: ['top', 'stripe', 'shoe'] };
-function dress(i) { // the four kits of court i, in the order of KITS
-  return NAMES.map((name, n) => { const k = { ...KITS[name] }, who = KITS[NAMES[(n + i) % 4]], team = TEAMS[(i * 2 + (n > 1 ? 1 : 0)) % TEAMS.length]; if (i) { for (const f of MAIN[name]) k[f] = team; if (k.gloveR === k.skin) k.gloveR = who.skin; k.skin = who.skin; k.hair = who.hair; } return k; });
-}
+/* ---------- the club */
 const dot = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute float dark; varying vec2 u; varying float k; void main(){ u = uv*2.-1.; k = dark; gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; varying float k; void main(){ float d = max(0., 1.-dot(u,u)); gl_FragColor = vec4(0.02,0.03,0.05, d*d*k); }' });
-const TR = 22, _m = new THREE.Matrix4(), _q = [0, 0, 0], _arm = new Float64Array(8), _o = new Float64Array(F.N), _v = new THREE.Vector3(), _f = new THREE.Frustum(), _pose = new Float32Array(POSE);
+const TR = 22, _m = new THREE.Matrix4(), _q = [0, 0, 0], _arm = new Float64Array(8), _o = new Float64Array(F.N), _o2 = new Float64Array(F.N), _v = new THREE.Vector3(), _f = new THREE.Frustum(), _pose = new Float32Array(POSE);
 
 // a place on the court's own ruler, in the club
 const spot = (c, u, v) => c.turn ? [c.x + u * c.cs + v * c.sn, c.z - u * c.sn + v * c.cs] : [c.x + u, c.z + v];
 
+// Each court draws four of the players in looks.js when the club opens, and they stay there while the points change (see play/crew.js)
 export class Club {
   // choices: one per court, each 'shuffle', 'none' or a point's id
-  constructor(site, points, { choices = [], random = Math.random } = {}) {
-    this.site = site; this.points = points; this.random = random; this.group = new THREE.Group(); this.time = 0; this.ease = 1; this.onchange = null; this.cast = site.courts.length === 1; // shadows on a court by itself
+  constructor(site, points, { choices = [], random = Math.random, fine = false } = {}) { // fine: the closest players may be drawn in still more detail
+    this.site = site; this.points = points; this.random = random; this.group = new THREE.Group(); this.time = 0; this.ease = 1; this.onchange = null; this.cast = site.courts.length === 1; /* shadows on a court by itself */ this.fine = fine; this.born = performance.now(); const fours = deal(site.courts.length, random);
     const half = (c) => c.turn && c.yaw !== Math.PI / 2 ? [15 * Math.abs(Math.cos(c.yaw)) + 30 * Math.abs(Math.sin(c.yaw)), 15 * Math.abs(Math.sin(c.yaw)) + 30 * Math.abs(Math.cos(c.yaw))] : c.turn ? [30, 15] : [15, 30];
-    this.courts = site.courts.map((c, i) => ({ i, x: c.x, z: c.z, y: c.y ?? DECK_H, turn: !!c.turn, cs: c.yaw === Math.PI / 2 ? 0 : Math.cos(c.yaw || 0), sn: Math.sin(c.yaw || 0), root: c.group, box: new THREE.Box3(new THREE.Vector3(c.x - half(c)[0], c.y ?? DECK_H, c.z - half(c)[1]), new THREE.Vector3(c.x + half(c)[0], (c.y ?? DECK_H) + 9, c.z + half(c)[1])), choice: 'none', at: -1, next: -1, t: 0, walk: null, people: null, seen: -9, ball: new THREE.Vector3(), show: false }));
+    this.courts = site.courts.map((c, i) => ({ i, x: c.x, z: c.z, y: c.y ?? DECK_H, turn: !!c.turn, cs: c.yaw === Math.PI / 2 ? 0 : Math.cos(c.yaw || 0), sn: Math.sin(c.yaw || 0), root: c.group, box: new THREE.Box3(new THREE.Vector3(c.x - half(c)[0], c.y ?? DECK_H, c.z - half(c)[1]), new THREE.Vector3(c.x + half(c)[0], (c.y ?? DECK_H) + 9, c.z + half(c)[1])), choice: 'none', at: -1, next: -1, t: 0, walk: null, b: null, soon: null, four: fours[i], people: fours[i].map(p => ({ look: lookOf(p), fig: null, isFar: true })), seen: -9, ball: new THREE.Vector3(), show: false }));
     const n = this.courts.length, inst = (g, m, count) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; this.group.add(q); return q; };
     const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.dark = new THREE.InstancedBufferAttribute(new Float32Array(n * 5), 1); flat.setAttribute('dark', this.dark); this.blobs = inst(flat, dot(), n * 5); this.blobs.renderOrder = 1;
     this.balls = inst(new THREE.SphereGeometry(1, 14, 10), lit(new THREE.MeshStandardMaterial({ color: '#d8f03a', roughness: 0.9, emissive: '#8a9a10', emissiveIntensity: 0.25 })), n); this.balls.castShadow = this.cast;
     this.trail = inst(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: '#e4ff4d', transparent: true, opacity: 0.2, depthWrite: false }), n * TR); this.group.traverse(o => { o.userData.play = 1; });
     for (let k = 0; k < n * 5; k++) this.blobs.setMatrixAt(k, _m.makeScale(0, 0, 0)); for (let k = 0; k < n; k++) this.balls.setMatrixAt(k, _m); for (let k = 0; k < n * TR; k++) this.trail.setMatrixAt(k, _m);
-    // a club opens on a few different points, to be ready sooner, and spreads over all of them from there
-    const deal = points.map((_, k) => [random(), k]).sort((a, b) => a[0] - b[0]).map(q => q[1]).slice(0, 3); this.courts.forEach((c, i) => { this.few = [deal[i % deal.length]]; this.set(i, choices[i] || 'shuffle', true); });
+    this.courts.forEach((c, i) => this.set(i, choices[i] || 'shuffle', true));
   }
   get choices() { return this.courts.map(c => c.choice); }
   get busy() { return this.courts.some(c => c.at >= 0); }
   // the next point off the pile: never the one just played here, and one that few other courts are on
   draw(c) {
-    const few = this.few; if (few) return few[Math.floor(this.random() * few.length)]; const n = this.points.length, load = this.points.map((_, k) => this.courts.reduce((s, o) => s + (o !== c && (o.at === k || o.next === k) ? 1 : 0), 0) + (k === c.at && n > 1 ? 99 : 0)), low = Math.min(...load), pick = load.flatMap((v, k) => v === low ? [k] : []);
+    const n = this.points.length, load = this.points.map((_, k) => this.courts.reduce((s, o) => s + (o !== c && (o.at === k || o.next === k) ? 1 : 0), 0) + (k === c.at && n > 1 ? 99 : 0)), low = Math.min(...load), pick = load.flatMap((v, k) => v === low ? [k] : []);
     return pick[Math.floor(this.random() * pick.length)];
   }
   ask(c) { return (PROGRAMMES[c.choice] || (() => this.points.findIndex(p => p.id === c.choice)))(this, c); }
   // change what court i plays. Going to shuffle lets the point on court finish first; anything else changes at once
   set(i, choice, opening = false) {
     const c = this.courts[i]; if (choice !== 'none' && !PROGRAMMES[choice] && !this.points.some(p => p.id === choice)) choice = 'shuffle'; const going = c.at >= 0 && choice === 'shuffle' && !opening; c.choice = choice;
-    if (going) { c.next = this.ask(c); this.wanted = true; } else { c.at = c.next = -1; const k = this.ask(c); this.start(c, k); if (opening && c.at >= 0) { const L = this.point(c).length; c.t = L * (0.08 + 0.62 * this.random()); } } // courts start part way through, so they never keep step
+    if (going) { c.next = this.ask(c); c.soon = null; } else { c.at = c.next = -1; const k = this.ask(c); this.start(c, k); if (opening && c.at >= 0) { const L = factsOf(this.point(c)).length; c.t = L * (0.08 + 0.62 * this.random()); } } // courts start part way through, so they never keep step
     c.seen = -9; this.onchange?.(c);
   }
   point(c) { return this.points[c.at].point; }
-  start(c, k, t = 0) { c.walk = null; c.at = k; c.t = t; c.next = -1; this.few = null; if (k >= 0) { this.wanted = true; c.next = this.ask(c); } this.onchange?.(c); }
-  // work out points that are wanted soon, a slice per call. True when every court has what it is playing
-  ready(all = false) { for (const c of this.courts) if (c.at >= 0 && !burst(this.point(c), all)) return false; return true; }
-  ahead() { const late = (f) => { for (const c of this.courts) { const p = this.points[c[f]]?.point; if (p && !READY.get(p)?.ready) return p; } }, now = late('at'); if (now) { burst(now); return; } if (this.time - (this.last ?? -9) < 0.08) return; this.last = this.time; const soon = late('next'); if (soon) prepare(soon); else this.wanted = false; }
+  start(c, k, t = 0) { c.b = k >= 0 && k === c.next ? c.soon : null; c.soon = null; c.walk = null; c.at = k; c.t = t; c.next = -1; if (k >= 0) c.next = this.ask(c); this.onchange?.(c); }
+  // what a court is playing and what comes next, as soon as they have been worked out. True when its four can be drawn
+  have(c) {
+    if (c.at < 0) return true; const near = Math.min(0.9, (c.away ?? c.i * 40) / 1000); /* the closest courts first */ c.b ||= gather(this.point(c), c.four, near); if (c.next >= 0) c.soon ||= gather(this.points[c.next].point, c.four, 2 + (c.b ? Math.max(0, (c.b.length - c.t) / 100) : 1));
+    if (!c.dressed) c.dressed = c.people.map(p => shaped(p.look, 0, near)).every(v => v); return !!c.b && c.dressed;
+  }
+  // called while the club is opening. True when everybody is ready, or after a moment when some are: the others come on court as they get ready
+  ready(all = false) { do { const n = this.courts.filter(c => this.have(c)).length; if (n === this.courts.length || (n && !all && performance.now() - this.born > 1600)) return true; toil(all ? 200 : 12); } while (all); return false; }
   /* time */
   tick(dt) {
-    this.time += dt; if (this.wanted) this.ahead();
-    for (const c of this.courts) {
-      if (c.at < 0) continue; const b = READY.get(this.point(c)); if (!b?.ready) continue; c.t += dt; if (!c.walk && c.t >= b.length) this.turn(c, b); else if (c.walk && c.t >= c.walk.T) this.start(c, c.walk.to, c.t - c.walk.T);
-    }
+    this.time += dt; this.ahead();
+    for (const c of this.courts) { if (c.at < 0 || !this.have(c)) continue; c.t += dt; if (!c.walk && c.t >= c.b.length) this.turn(c); else if (c.walk && c.t >= c.walk.T) this.start(c, c.walk.to, c.t - c.walk.T); }
   }
-  turn(c, b) {
-    if (c.next < 0) { this.start(c, -1); c.seen = -9; return; } const over = Math.min(0.1, c.t - b.length), q = this.points[c.next].point; prepare(q, true); const n = READY.get(q), to = c.next, by = (k, last) => [0, 1, 2, 3].map(w => { const i = k.order.indexOf(w), p = k.players[i]; return [p.data.slice(last ? (k.frames - 1) * POSE : 0, last ? k.frames * POSE : POSE), p.scale, p.hand === 'left']; });
+  ahead() { for (const c of this.courts) this.have(c); toil(6); }
+  turn(c) {
+    if (c.next < 0) { this.start(c, -1); c.seen = -9; return; } const b = c.b, n = c.soon; if (!n) { c.t = b.length; return; } /* they stand and wait */ const over = Math.min(0.1, c.t - b.length), to = c.next, by = (k, last) => [0, 1, 2, 3].map(w => { const i = k.order.indexOf(w), p = k.players[i]; return [p.data.slice(last ? (k.frames - 1) * POSE : 0, last ? k.frames * POSE : POSE), p.scale, p.hand === 'left']; });
     c.walk = { ...between(by(b, true), by(n, false)), to, held: n.held >= 0 ? n.order[n.held] : -1, scale: by(n, false).map(p => p[1]) }; c.t = over;
   }
   /* drawing */
-  figure(c, w, far) { c.people ||= dress(c.i).map(kit => ({ kit, near: null, far: null, isFar: true })); const p = c.people[w], k = far ? 'far' : 'near'; if (!p[k]) { p[k] = new Figure(p.kit, 1, far); p[k].root.traverse(o => { o.userData.play = 1; if (o.isMesh) o.castShadow = this.cast; }); c.root.add(p[k].root); } return p[k]; }
-  hide(c) { c.people?.forEach(p => { for (const k of ['near', 'far']) if (p[k]) p[k].root.visible = false; }); if (c.show) { for (let k = 0; k < 5; k++) this.blobs.setMatrixAt(c.i * 5 + k, _m.makeScale(0, 0, 0)); this.balls.setMatrixAt(c.i, _m); for (let k = 0; k < TR; k++) this.trail.setMatrixAt(c.i * TR + k, _m); c.show = false; this.dirty = true; } }
+  // the player for one of a court's four, no finer than has been made so far. q: 0 far, 1 near, 2 close up
+  figure(c, w, q) {
+    const p = c.people[w]; while (q > 0 && !shaped(p.look, q, q === 1 ? 1 : 4)) q--; let f = p.fig; if (!f) { f = p.fig = new Player(p.look, null, q); f.root.userData.play = f.mesh.userData.play = 1; f.mesh.castShadow = this.cast; c.root.add(f.root); } else if (f.detail !== q) f.set(p.look, q); return f;
+  }
+  hide(c) { c.people.forEach(p => { if (p.fig) p.fig.root.visible = false; }); if (c.show) { for (let k = 0; k < 5; k++) this.blobs.setMatrixAt(c.i * 5 + k, _m.makeScale(0, 0, 0)); this.balls.setMatrixAt(c.i, _m); for (let k = 0; k < TR; k++) this.trail.setMatrixAt(c.i * TR + k, _m); c.show = false; this.dirty = true; } }
   // out of the way while a single point is being watched
   show(on) { this.group.visible = on; if (!on) this.courts.forEach(c => this.hide(c)); }
   // put everybody where they are now. px: the height of the picture in pixels
@@ -136,7 +138,7 @@ export class Club {
     if (!this.group.visible) return;
     cam.updateMatrixWorld(); _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lens = px / (2 * Math.tan(cam.fov * Math.PI / 360)); this.dirty = false; this.drawn = { near: 0, far: 0, posed: 0 };
     for (const c of this.courts) {
-      const b = c.at >= 0 ? READY.get(this.point(c)) : null; if (!b?.ready || !_f.intersectsBox(c.box)) { this.hide(c); c.seen = -9; continue; } if (!c.show) { c.show = this.dirty = true; c.seen = -9; }
+      c.away = c.box.distanceToPoint(cam.position); if (!_f.intersectsBox(c.box)) c.away += 300; const b = c.at >= 0 && this.have(c) ? c.b : null; if (!b || !_f.intersectsBox(c.box)) { this.hide(c); c.seen = -9; continue; } if (!c.show) { c.show = this.dirty = true; c.seen = -9; }
       const dc = c.box.distanceToPoint(cam.position), size = 6 * lens / Math.max(1, dc), gap = (size > 90 ? 0 : size > 42 ? 1 / 32 : 1 / 21) * this.ease, now = this.time, due = now - c.seen >= gap - 0.004 || now < c.seen;
       if (due) { c.seen = c.seen < 0 ? now - this.random() * gap : Math.max(c.seen + gap, now - gap); for (let w = 0; w < 4; w++) this.person(c, b, w, cam, lens); this.dirty = true; } else c.people.forEach(p => { this.drawn[p.isFar ? 'far' : 'near']++; });
       this.ball(c, b, cam);
@@ -144,9 +146,9 @@ export class Club {
     if (this.dirty) { this.blobs.instanceMatrix.needsUpdate = this.dark.needsUpdate = true; } this.balls.instanceMatrix.needsUpdate = this.trail.instanceMatrix.needsUpdate = true;
   }
   person(c, b, w, cam, lens) {
-    const i = b.order.indexOf(w), P = _pose; let s; if (c.walk) { sample(c.walk.players[w], c.walk.frames, c.t, P); s = c.walk.scale[w]; } else { sample(b.players[i].data, b.frames, c.t, P); s = b.players[i].scale; }
-    const [x, z] = spot(c, P[I.pel], P[I.pel + 2]), h = 6 * lens / Math.max(1, Math.hypot(cam.position.x - x, cam.position.y - c.y - 3, cam.position.z - z)), was = c.people?.[w].isFar ?? true, far = was ? h < 100 : h < 84, f = this.figure(c, w, far), p = c.people[w]; p.isFar = far; const o = far ? p.near : p.far; if (o) o.root.visible = false; f.root.visible = true;
-    if (f.s !== s) { f.s = s; f.head.scale.setScalar(s * 1.06); } f.pose(P); this.drawn[far ? 'far' : 'near']++; this.drawn.posed++;
+    const i = b.order.indexOf(w), P = _pose; if (c.walk) sample(c.walk.players[w], c.walk.frames, c.t, P); else sample(b.players[i].data, b.frames, c.t, P);
+    const [x, z] = spot(c, P[I.pel], P[I.pel + 2]), p = c.people[w], d = Math.hypot(cam.position.x - x, cam.position.y - c.y - 3, cam.position.z - z), h = 6 * lens / Math.max(1, d), near = !p.isFar, q = this.fine && h > (p.q === 2 ? 430 : 520) ? 2 : h >= (near ? 84 : 100) ? 1 : 0, f = this.figure(c, w, q); p.q = q; p.isFar = q === 0; f.root.visible = true;
+    f.pose(P, 0, this.time); this.drawn[q ? 'near' : 'far']++; this.drawn.posed++;
     const r = 1.15 + Math.hypot(P[I.footL] - P[I.footR], P[I.footL + 2] - P[I.footR + 2]) * 0.32, k = c.i * 5 + w, [bx, bz] = spot(c, (P[I.pel] * 2 + P[I.footL] + P[I.footR]) / 4, (P[I.pel + 2] * 2 + P[I.footL + 2] + P[I.footR + 2]) / 4); _m.makeScale(r, 1, r).setPosition(bx, c.y + 0.012, bz); this.blobs.setMatrixAt(k, _m); this.dark.array[k] = 0.62;
   }
   ballAt(c, b, t, q) { // in the server's hand before the toss, and between points once the old one has been picked up
@@ -163,6 +165,6 @@ export class Club {
     if (on && !this.tags) { this.tags = this.courts.map((c) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: textPlate(String(c.i + 1), { w: 128, h: 128, bg: '#0d1b16', font: '700 104px "Barlow Condensed", "Arial Narrow", sans-serif' }), depthTest: false, transparent: true, toneMapped: false, sizeAttenuation: false, fog: false })); m.position.set(c.x, c.y + 9, c.z); m.renderOrder = 22; m.userData.play = 1; this.group.add(m); return m; }); }
     this.tags?.forEach((m, i) => { m.visible = on; const k = i === active ? 0.074 : 0.056; m.scale.set(k, k, 1); m.material.color.set(i === active ? '#e4ff4d' : '#ffffff'); });
   }
-  dispose() { this.tags?.forEach(m => { m.material.map.dispose(); m.material.dispose(); }); for (const c of this.courts) c.people?.forEach(p => { for (const k of ['near', 'far']) if (p[k]) { p[k].dispose(); p[k].root.removeFromParent(); } }); this.group.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.material.dispose(); o.dispose(); } }); this.group.removeFromParent(); }
+  dispose() { this.tags?.forEach(m => { m.material.map.dispose(); m.material.dispose(); }); for (const c of this.courts) c.people.forEach(p => p.fig?.dispose()); dismiss(); this.group.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); o.material.dispose(); o.dispose(); } }); this.group.removeFromParent(); }
 }
 const _hold = new Float32Array(POSE);
