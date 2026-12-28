@@ -7,13 +7,12 @@ export const COURT = { x: 10, z: 22, service: 12, sideX: 15, backZ: 30, wall: 12
 
 const H = 1 / 240;
 export function stepBall(p, v, h) {  // midpoint rule with drag along the path
-  const f = (u) => { const s = Math.hypot(u[0], u[1], u[2]) * DRAG; return [-s * u[0], -G - s * u[1], -s * u[2]]; };
-  const a = f(v), m = v.map((q, i) => q + a[i] * h / 2), b = f(m);
-  for (let i = 0; i < 3; i++) { p[i] += m[i] * h; v[i] += b[i] * h; }
+  const x = v[0], y = v[1], z = v[2], s = Math.sqrt(x * x + y * y + z * z) * DRAG, k = h / 2, X = x - s * x * k, Y = y + (-G - s * y) * k, Z = z - s * z * k, S = Math.sqrt(X * X + Y * Y + Z * Z) * DRAG;
+  p[0] += X * h; p[1] += Y * h; p[2] += Z * h; v[0] = x - S * X * h; v[1] = y + (-G - S * Y) * h; v[2] = z - S * Z * h;
 }
-export function flight(p0, v0, T) { const n = Math.max(1, Math.ceil(T / H)), h = T / n, p = [...p0], v = [...v0], out = [[...p]]; for (let i = 0; i < n; i++) { stepBall(p, v, h); out.push([...p]); } return { h, pts: out, end: p, vEnd: v }; }
+export function flight(p0, v0, T, keep = true) { const n = Math.max(1, Math.ceil(T / H)), h = T / n, p = [...p0], v = [...v0], out = keep ? [[...p]] : null; for (let i = 0; i < n; i++) { stepBall(p, v, h); if (keep) out.push([...p]); } return { h, pts: out, end: p, vEnd: v }; }
 // launch velocity that carries the ball from p0 to p1 in exactly T seconds
-export function aim(p0, p1, T) { const v = [0, 1, 2].map(i => (p1[i] - p0[i]) / T + (i === 1 ? G * T / 2 : 0)); for (let k = 0; k < 14; k++) { const e = flight(p0, v, T).end; for (let i = 0; i < 3; i++) v[i] += (p1[i] - e[i]) / T; } return v; }
+export function aim(p0, p1, T) { const v = [0, 1, 2].map(i => (p1[i] - p0[i]) / T + (i === 1 ? G * T / 2 : 0)); for (let k = 0; k < 14; k++) { const e = flight(p0, v, T, false).end; for (let i = 0; i < 3; i++) v[i] += (p1[i] - e[i]) / T; } return v; }
 
 // The whole path from a list of timed events, each { t, type, at }.
 // Between two events the ball flies freely, so times and places are all that has to be known.
