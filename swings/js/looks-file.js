@@ -6,7 +6,7 @@ export const looksText = (looks) => `// The players' looks. This is the one file
 //
 //   height    feet, from 4.8 to 6.4                    figure   man, woman
 //   muscle    0 slender to 1 strong                    weight   0 lean to 1 heavy
-//   face      jaw, chin, nose, brow, cheeks, lips, eyes, age and smile, each 0 to 1        mouth    relaxed, smile, open smile (with teeth); face.smile is how big. It is let go during a swing
+//   face      jaw, chin, nose, brow, cheeks, lips, eyes, neck, age and smile, each 0 to 1        mouth    relaxed, smile, open smile (with teeth); face.smile is how big. It is let go during a swing
 //   beard     none, short, goatee, full, mustache. beardColor: a color, or none for the hair's own       stubble  0 to 1
 //   hair      style: none, buzz, crop, swept, receding, curly, afro, bob, long, ponytail, bun, braid. length: 0 to 1
 //             volume: 0 sleek to 1 bushy, for a ponytail. tips: the color a ponytail runs out to

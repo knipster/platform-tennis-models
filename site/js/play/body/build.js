@@ -1,7 +1,7 @@
 // Puts a whole player together from a look: body, clothes, head, hands, shoes and paddle, in one mesh. Still no drawing code.
 import { sin, cos, min, max, abs, PI, atan2, hyp, clamp, step, bump, lerp, grad, add, sub, unit, mix3, sheet, cord, finish, join, mirror, turn, outward, Cage, egg, rod, smin, along } from './mesh.js';
 import { J, AT, swap, dress, topCage, bottomCage, armWeights, trunkWeights as hang, skirtWeights, legWeights, TOPS, BOTTOMS } from './person.js';
-import { HEAD, BIG, headPieces, hairPieces, hatOf, ball } from './head.js';
+import { HEAD, BIG, neckSize, headPieces, hairPieces, hatOf, ball } from './head.js';
 import { handPieces, shoePieces, paddlePiece } from './wear.js';
 import { words, poppedCollar, openJacket, OPEN, worn, marks, drawstring } from './dressing.js';
 import { headAccessories, watch, necklace } from './accessories.js';
@@ -19,7 +19,7 @@ export function build(look, q, tri) {
     shoe: L(S0.color, '#f1f0ec'), shoeAccent: L(S0.accent, '#26416b'), sole: L(S0.sole, '#ffffff'), tread: dark(L(S0.accent, '#26416b'), 0.55), lace: L(S0.laces, '#ffffff'), sock: L(S0.socks, '#f1f0ec'), paddle: L(P0.color, '#f0ede4'), paddleAccent: L(P0.accent, '#26416b'), paddleEdge: L(P0.edge, '#1d2430'), grip: L(P0.grip, '#20242b') };
   const main = L(T0.color, '#23446e'), two = L(T0.second, '#16263d'), trim = L(T0.trim, '#e9e4d6'), leg = L(B0.color, '#23272e'), pat = T0.pattern || 'plain', style = T0.style || 'quarter-zip', D = dress(look), { B, T } = D, knit = [0.88, 0.22, 1.35], ribbed = [0.93, 0.28, 2.6], out = [];
   const trunkWeights = (x, y, z) => hang(x, y, z, B0.style === 'skirt'), tucked = (w, p) => { const k = step(T.hem - 0.03, T.hem + 0.07, p[1]); if (!k) return w; const t = trunkWeights(...p), o = {}; for (const j in w) o[j] = w[j] * (1 - k); for (const j in t) o[j] = (o[j] || 0) + t[j] * k; return o; }; // what is under the top moves with it
-  T.drop = some(T0.shirt) && ['rib', 'hood'].includes(T.collar) ? 0.085 : 0; T.neckR = (some(T0.shirt) && T.collar === 'rib' ? 0.022 : 0) + 0.018 + 0.026 * step(0.45, 0.85, look.weight ?? 0.3) + max(0.195, B.neck ? 0.215 + 0.045 * B.m - 0.030 * B.g + 0.015 * B.f : 0.22); const near = q > 0;
+  T.drop = some(T0.shirt) && ['rib', 'hood'].includes(T.collar) ? 0.085 : 0; T.neckR = (some(T0.shirt) && T.collar === 'rib' ? 0.022 : 0) + (look.figure === 'woman' ? 0.010 : 0.018) + 0.026 * step(0.45, 0.85, look.weight ?? 0.3) + neckSize(look) * max(0.195, B.neck ? 0.215 + 0.045 * B.m - 0.030 * B.g + 0.015 * B.f : 0.22); const near = q > 0;
   // how much of the sky a point sees, from how close the rest of the body is along its normal
   const world = (x, y, z) => min(y > 2.6 ? D.top(x, y, z) : 9, y < 3.5 ? D.bottom(x, y, z) : 9), own = (p, n, f = world) => { if (!near) return 1; let o = 0; for (const [d, w] of [[0.05, 0.9], [0.14, 0.8], [0.32, 0.55]]) o += w * clamp(1 - f(p[0] + n[0] * d, p[1] + n[1] * d, p[2] + n[2] * d) / d); return 1 - 0.27 * min(1.7, o); };
   const fit = (cage, f) => { let c = cage.shrink(f, { rounds: 6 }); for (let i = 0; i < q; i++) c = c.split().shrink(f, { rounds: 3 }); return c; }, armUv = (p) => { const s = abs(p[0]) - AT.S[0], a = (s - (p[1] - AT.S[1])) * Math.SQRT1_2; return [atan2(p[2], (s + p[1] - AT.S[1]) * Math.SQRT1_2) * 0.18, a]; }, uvBody = (p) => [atan2(p[0], p[2]) * 0.42, p[1]];
