@@ -68,7 +68,8 @@ const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), v1 = V(), v2 = V(), UP
 const REAR = {}; for (const s of ['L', 'R']) REAR[s] = { S: restAt(S0, s), E: restAt(E0, s), W: restAt(W0, s), clav: restAt(vec(AT.clav), s), hip: restAt(vec(AT.hip), s), knee: restAt(vec(AT.knee), s), ankle: restAt(vec(AT.ankle), s), ball: restAt(vec(AT.ball), s) };
 const REST_C = vec(AT.C), REST_P = vec(AT.pelvis), REST_SP = vec(AT.spine), REST_N = vec(AT.neck), REST_H = vec(AT.head), HINGE = new THREE.Matrix4().makeBasis(V(0, -1, 0), V(-1, 0, 0), V(0, 0, -1)).transpose(), TAIL = [V(0, HEAD[1] + 0.11, HEAD[2] - 0.42), V(0, HEAD[1] - 0.10, HEAD[2] - 0.45), V(0, HEAD[1] - 0.32, HEAD[2] - 0.43)];
 
-const _o = new Float64Array(F.N), q1 = new Float64Array(8), q2 = new Float64Array(8);
+export const SKIRT = [0.38, 0.8]; // how much the thighs tip it
+const X1 = V(1, 0, 0), _o = new Float64Array(F.N), q1 = new Float64Array(8), q2 = new Float64Array(8);
 export class Player {
   // look: one of looks.js. size: height over 5.8 feet, the look's own height when left out. detail: 0 far, 1 near, 2 close up (true and false work as figure.js's far)
   constructor(look, size = null, detail = 1) {
@@ -83,15 +84,17 @@ export class Player {
   put(j, q, b, c, stretch = 1) { const s = this.s, M = m1.makeRotationFromQuaternion(q), e = M.elements, a = this.bones.boneMatrices, o = j * 16; for (let k = 0; k < 12; k++) a[o + k] = k % 4 === 3 ? 0 : e[k] * s * stretch; v1.copy(b).applyQuaternion(q).multiplyScalar(s * stretch); a[o + 12] = c.x - v1.x; a[o + 13] = c.y - v1.y; a[o + 14] = c.z - v1.z; a[o + 15] = 1; }
   // where joint j now has a point that rested at p
   at(j, p, out = V()) { const a = this.bones.boneMatrices, o = j * 16; return out.set(a[o] * p.x + a[o + 4] * p.y + a[o + 8] * p.z + a[o + 12], a[o + 1] * p.x + a[o + 5] * p.y + a[o + 9] * p.z + a[o + 13], a[o + 2] * p.x + a[o + 6] * p.y + a[o + 10] * p.z + a[o + 14]); }
-  pose(a, o = 0, now = performance.now() / 1000) {
-    const s = this.s, g = (k) => a[o + k], pel = V(g(I.pel), g(I.pel + 1), g(I.pel + 2)), hy = g(I.hip), cy = g(I.chest), held = g(I.side) !== 0, side = g(I.side) < 0 ? -1 : 1, q = this.q, C = this.c; if (!held) this.stand(a, o);
+  // given: the arms are in the pose already, though no paddle is held (see stand.js)
+  pose(a, o = 0, now = performance.now() / 1000, given = false) {
+    const s = this.s, g = (k) => a[o + k], pel = V(g(I.pel), g(I.pel + 1), g(I.pel + 2)), hy = g(I.hip), cy = g(I.chest), held = g(I.side) !== 0, side = g(I.side) < 0 ? -1 : 1, q = this.q, C = this.c; if (!held && !given) this.stand(a, o);
     const T = shoulders(pel.x, pel.y, pel.z, g(I.lean), g(I.lean + 1), cy, g(I.tip), s, side, this.T ||= {}), sp = V(...T.up), fH = V(Math.sin(hy), 0, Math.cos(hy)), rH = V(-Math.cos(hy), 0, Math.sin(hy));
     // trunk: the pelvis goes part of the way with the lean, the chest all of it, and the small of the back in between
     { const up = UP.clone().lerp(sp, 0.55).normalize(), f = fH.clone().addScaledVector(up, -fH.dot(up)).normalize(); q.pelvis.setFromRotationMatrix(m2.makeBasis(V().crossVectors(up, f), up, f)); C.pelvis.copy(pel); }
     { const X = V(...T.X).multiplyScalar(-side), U = V(...T.U), Z = V(...T.Z); q.chest.setFromRotationMatrix(m2.makeBasis(X, U, Z)); C.chest.set(...T.C); }
     const breath = 1 + 0.006 * Math.sin(now * 1.9 + (this.made.g.id % 7)); this.put(J.pelvis, q.pelvis, REST_P, C.pelvis); this.put(J.chest, q.chest, REST_C, C.chest, breath); q.spine.copy(q.pelvis).slerp(q.chest, 0.5); C.spine.copy(this.at(J.pelvis, REST_SP)).lerp(this.at(J.chest, REST_SP, v2), 0.5); this.put(J.spine, q.spine, REST_SP, C.spine);
     // head and neck
-    q.head.setFromEuler(new THREE.Euler(-g(I.headP) * 0.75, g(I.headY), 0, 'YXZ')); q.neck.copy(q.chest).slerp(q.head, 0.45); this.at(J.chest, REST_N, C.neck); this.put(J.neck, q.neck, REST_N, C.neck); this.at(J.neck, REST_H, C.head); this.put(J.head, q.head, REST_H, C.head); this.head.position.copy(C.head); this.head.quaternion.copy(q.head);
+    q.head.setFromEuler(new THREE.Euler(-g(I.headP) * 0.75, g(I.headY), 0, 'YXZ')); q.neck.copy(q.chest).slerp(q.head, 0.45); { const low = clamp((3.05 - pel.y / s) / 0.33, 0, 1.25), up = clamp(g(I.headP) / 0.5, 0, 1); q.neck.multiply(Q().setFromAxisAngle(X1, 0.30 * low * (1 - up))); } // knees bent, the head is carried forward over the toes, still level
+    this.at(J.chest, REST_N, C.neck); this.put(J.neck, q.neck, REST_N, C.neck); this.at(J.neck, REST_H, C.head); this.put(J.head, q.head, REST_H, C.head); this.head.position.copy(C.head); this.head.quaternion.copy(q.head);
     { const b = this.bones.boneMatrices, h = J.head * 16, k = J.blink * 16, w = now * 0.31 + (this.made.g.id * 0.37) % 1, p = (w % 1) / 0.31, shut = p < 0.16 ? Math.sin(p / 0.16 * Math.PI) : 0, y = HEAD[1] + LID, ky = 0.02 + 0.98 * shut, kz = shut > 0.02 ? 1 : 0.985; for (let i = 0; i < 16; i++) b[k + i] = b[h + i]; for (let i = 0; i < 3; i++) { b[k + 4 + i] *= ky; b[k + 8 + i] *= kz; b[k + 12 + i] = b[h + 12 + i] + b[h + 4 + i] * y * (1 - ky) + b[h + 8 + i] * (HEAD[2] + 0.25) * (1 - kz); } }
     this.hair(now);
     // arms
@@ -104,6 +107,7 @@ export class Player {
       const fist = e > 0 && held, both = !fist && held && this.close(a, o, W, e), shape = fist ? fingers('grip', GRIP, S === 'L') : fingers(both ? 'open' : 'loose', both ? OPEN : g(I.free + 1) > 0.9 ? SPREAD : OPEN, S === 'L'); m1.fromArray(this.bones.boneMatrices, J['hand' + S] * 16); for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) { m2.multiplyMatrices(m1, shape[f * 3 + j]); m2.toArray(this.bones.boneMatrices, J[['f1', 'f2', 'f3', 'f4', 'th'][f] + 'abc'[j] + S] * 16); }
       const h = e > 0 ? this.handR : this.handL; h.position.copy(W); h.quaternion.copy(rot.hand); if (e > 0) { const ax = V(...heading(T, _o, F.a)), f = V(...heading(T, _o, F.f)), pad = this.pad; pad.position.set(...toWorld(T, _o, F.P)).addScaledVector(ax, -1.1); const x = V().crossVectors(ax, f).normalize(); m2.makeBasis(x, ax, V().crossVectors(x, ax)).setPosition(pad.position); m2.toArray(this.bones.boneMatrices, J.paddle * 16); pad.quaternion.setFromRotationMatrix(m2); }
     }
+    if (!held) this.bones.boneMatrices.fill(0, J.paddle * 16, J.paddle * 16 + 15);
     // legs
     for (const [j, e, S] of [[I.footL, -1, 'L'], [I.footR, 1, 'R']]) {
       const B = REAR[S], yaw = g(j + 3), pitch = g(j + 4), f = V(Math.sin(yaw), 0, Math.cos(yaw)), H = pel.clone().addScaledVector(rH, e * 0.245 * s).addScaledVector(UP, -0.08 * s), ank = V(g(j), g(j + 1) + (ANKLE + Math.max(0, pitch) * 0.33) * s, g(j + 2)).addScaledVector(f, (-0.1 + Math.max(0, pitch) * 0.05) * s), pole = f.clone().multiplyScalar(0.75).addScaledVector(fH, 0.45).addScaledVector(rH, e * 0.12), K = V(), E = V(), p = reach(H, ank, THIGH * s, SHIN * s, pole, K, E), hinge = V().crossVectors(V().subVectors(E, H), p).normalize();
@@ -111,7 +115,13 @@ export class Player {
       this.put(J['groin' + S], q.pelvis.clone().slerp(qt, 0.5), B.hip, H, 1.02); this.put(J['thigh' + S], qt, B.hip, H); this.put(J['shin' + S], qs, B.knee, K); const flex = qt.angleTo(qs); this.put(J['bend' + S], qt.clone().slerp(qs, 0.5), B.knee, K.clone().addScaledVector(p, 0.035 * s * Math.sin(Math.min(Math.PI, flex) / 2)), 1 + 0.05 * Math.sin(flex / 2));
       const pt = Math.min(1.1, pitch + E.distanceTo(ank) * 1.6), qf = Q().setFromEuler(new THREE.Euler(pt, yaw, 0, 'YXZ')); this.put(J['foot' + S], qf, B.ankle, E); this.put(J['toe' + S], Q().setFromEuler(new THREE.Euler(pt > 0 ? Math.max(0, pt - 0.75) : pt, yaw, 0, 'YXZ')), B.ball, this.at(J['foot' + S], B.ball));
     }
+    this.skirt(g(I.hip));
     this.bones.fresh = true;
+  }
+  // a skirt's own joint: straight down under the seat, tipped a little with the thighs so that the hem stays level, and pushed back by a leg that trails
+  skirt(hy) {
+    const down = (j) => { const a = this.bones.boneMatrices, o = j * 16; return Math.atan2(-a[o + 4] * Math.sin(hy) - a[o + 6] * Math.cos(hy), a[o + 5]); }, l = down(J.thighL), r = down(J.thighR), tip = Math.max(0, (l + r) / 2) * SKIRT[0] + Math.min(0, Math.min(l, r)) * SKIRT[1];
+    this.put(J.skirt, Q().setFromEuler(new THREE.Euler(tip, hy, 0, 'YXZ')), REST_P, this.at(J.pelvis, REST_P, V()));
   }
   close(a, o, W) { const d = Math.hypot(a[o + I.pad] - a[o + I.ax] * REACH - W.x, a[o + I.pad + 1] - a[o + I.ax + 1] * REACH - W.y, a[o + I.pad + 2] - a[o + I.ax + 2] * REACH - W.z); return d < 1.1 * this.s; }
   // a ponytail or braid lags behind the head and hangs down
