@@ -12,7 +12,7 @@
 // The shapes follow common coaching for the paddle game: turn the shoulders early, keep the paddle in front of the back shoulder, swing short,
 // meet the ball in front, and finish toward the target. Nothing here is measured from a player.
 const lerp = (a, b, k) => a + (b - a) * Math.min(1, Math.max(0, k)), up = (h, d) => h + d * lerp(1, -0.7, (h - 3.8) / 2.2); // the finish rises from a low ball and comes down over a high one
-const tip = (h, [x, y, z]) => { const k = lerp(0, 1, (h - 3.8) / 1.8); return [x * (1 - 0.35 * k), y + (0.72 - y) * k, z]; }; // the paddle hangs level or below for a low ball and stands up for a high one
+const tip = (h, [x, y, z]) => { const k = lerp(0, 1, (h - 3.0) / 1.8); return [x * (1 - 0.35 * k), y + (0.72 - y) * k, z]; }; // the paddle hangs level or below for a low ball and stands up for a high one
 const key = (t, p, a, turn, free, tip = 0, more = {}) => ({ t, p, a, turn, free, tip, ...more });
 const S = {
   serve: { kind: 'over', grip: 35, stand: [0.62, 1.35], low: 0, keys: (h) => [
@@ -45,7 +45,7 @@ const S = {
     key(0.17, [1.35, up(h, 1.6), 1.85], [0.70, 0.35, 0.60], 6, [-0.85, 3.5, 1.2], 0, { palm: [-0.45, 0.35, 0.80] }),
     key(0.44, [0.55, Math.max(5.4, Math.min(6.2, h + 1.6)), 1.75], [0.05, 0.96, 0.25], -10, [-0.85, 3.5, 1.1], 0, { palm: [-0.70, 0.00, 0.60] })] },
   'backhand-lob': { kind: 'back', grip: 52, stand: [-1.75, 0.65], low: 0.55, back: 1, keys: (h) => [
-    key(-0.70, [-0.75, 3.8, 0.95], [-0.50, 0.85, 0.05], -48, h > 5 ? [-1.1, 2.9, 1.3] : null),
+    key(-0.70, [-0.75, 3.8, 0.95], [-0.50, 0.85, 0.05], -48, h > 5 ? [-1.2, 2.9, 1.1] : null),
     key(-0.38, [-1.55, lerp(2.9, 5.1, (h - 3) / 2.6), -0.25], [-0.80, 0.35, -0.45], -78, h > 5 ? [-1.8, 2.7, 0.1] : null),
     key(-0.15, [-1.85, h - 0.55, -0.15], tip(h, [-0.90, -0.28, -0.30]), -64, h > 5 ? [-1.6, 2.8, -0.2] : [-1.35, 3.2, -0.3]),
     key(0, [-1.75, h, 0.65], tip(h, [-0.93, -0.32, 0.10]), -44, [-1.55, 3.2, -0.7]),
@@ -57,7 +57,7 @@ const S = {
     key(-0.13, [-1.90, h - 0.25, -0.10], tip(h, [-0.90, -0.08, -0.38]), -64, h > 5 ? [-1.6, 2.8, -0.2] : [-1.35, 3.3, -0.3]),
     key(0, [-1.8, h, 1.1], tip(h, [-0.95, -0.16, 0.16]), -38, [-1.60, 3.3, -0.8]),
     key(0.15, [-0.80, up(h, 0.7), 2.25], [-0.55, 0.20, 0.80], -18, [-1.70, 3.3, -0.7], 0, { palm: [-0.80, 0.00, -0.58] }),
-    key(0.38, [0.75, lerp(4.4, 4.9, (h - 3) / 3), 2.05], [0.35, 0.75, 0.50], 6, [-1.10, 3.3, 0.7], 0, { palm: [-0.90, 0.35, 0.20] })] },
+    key(0.38, [0.75, lerp(4.4, 4.9, (h - 3) / 3), 2.05], [0.35, 0.75, 0.50], 6, [-1.30, 3.4, 0.4], 0, { palm: [-0.90, 0.35, 0.20] })] },
   'forehand-volley': { kind: 'fore', grip: 5, stand: [1.55, 1.5], low: 0.2, keys: (h) => [
     key(-0.42, [0.90, Math.max(3.9, Math.min(5.1, h - 0.1)), 1.35], [0.20, 0.95, 0.15], 24, [-0.35, 3.8, 1.6]),
     key(-0.17, [1.50, h + lerp(0.35, -0.1, (h - 4) / 1.6), 0.80], [0.40, 0.90, -0.10], 32, [-0.45, 3.8, 1.6], 0, { palm: [0.15, 0.10, 0.95], elbow: [0.40, -0.85, 0.30] }),

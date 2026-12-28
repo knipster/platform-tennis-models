@@ -3,7 +3,7 @@
 // Everything is worked out once, so the point can be scrubbed, slowed down or run backwards.
 import { BallPath, G } from './path.js';
 import { strokeOf } from './strokes.js';
-import { F, D as RAD, place, shoulders, toBody, turnIn, toWorld, heading, between, learn, wish, along, poses, follow, tidy, within, nearArm } from './arm.js';
+import { F, D as RAD, place, shoulders, toBody, turnIn, toWorld, heading, between, learn, wish, along, poses, follow, tidy, within, nearArm, clear } from './arm.js';
 export const FPS = 60;
 // one pose: pelvis xyz, hip turn, shoulder turn, lean x z, left foot x y z turn pitch, right foot x y z turn pitch,
 //           paddle xyz, paddle axis xyz, paddle face (palm side) xyz, free hand xyz, head turn, head pitch,
@@ -130,7 +130,8 @@ export function* baking(point, only = null) {
       const b = bx[i], live = !!next(t) || t < ball.end + 0.4, eye = [X[i], 5.1 * s, Z[i]], dx = b[0] - eye[0], dz = b[2] - eye[2], far = Math.hypot(dx, dz), hy = (live ? clamp(wrap((far > 1.2 ? Math.atan2(dx, dz) : c) - c), -1.25, 1.25) : 0), hpit = live ? clamp(Math.atan2(b[1] - eye[1], Math.max(far, 1.5)), -0.75, 0.95) : 0; put(i, I.headY, c + hy); put(i, I.headP, hpit);
     }
     // the free arm is only ever reaching after something, so smooth its joints; then see where the hand came to
-    yield; soften(I.free, 3.2); for (let i = 0; i < N; i++) { frame(i / FPS, T); within(read(i, I.free, qf)); put(i, I.free, ...qf); put(i, I.off, ...toWorld(T, place(qf, s, O), F.G, -1)); }
+    yield; soften(I.free, 3.2); for (let again = 0; again < 5; again++) { yield; shift.fill(0); let any = false; for (let i = 0; i < N; i++) { frame(i / FPS, T); place(read(i, I.arm, q), s, O); within(read(i, I.free, qf)); const was = Float64Array.from(qf); if (clear(qf, s, nearArm(T, O))) { any = true; for (let j = 0; j < 7; j++) shift[i * 8 + j] = qf[j] - was[j]; } }
+    yield; if (!any) break; soften(I.free, 2.2, shift); } for (let i = 0; i < N; i++) { frame(i / FPS, T); within(read(i, I.free, qf)); put(i, I.free, ...qf); put(i, I.off, ...toWorld(T, place(qf, s, O), F.G, -1)); }
     // settle the head so nothing snaps
     for (const j of [I.headY, I.headP]) { const a = []; for (let i = 0; i < N; i++) { const z = data[i * POSE + j], p = a.at(-1) ?? z; a.push(p + clamp(z - p, -0.13, 0.13)); } const q = blur(a, 4); q.forEach((z, i) => { data[i * POSE + j] = z; }); }
     players.push({ ...pl, scale: s, data, swings: mine });
