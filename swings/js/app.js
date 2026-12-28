@@ -19,7 +19,7 @@ const make = (text, on, more = {}) => { const b = document.createElement('button
 
 // the picks and names, kept in this browser where it allows that. Anything in them that the repo no longer has is dropped
 const KEY = 'paddle-swing-picks', copyOf = (v) => JSON.parse(JSON.stringify(v)); let names = copyOf(NAMES), picks = copyOf(PICKS), kept = true;
-const OLD = { 'test-player': 'mara', maya: 'tess' }, renamed = (q) => { for (const k in OLD) if (q?.[k]) { q[OLD[k]] ||= q[k]; delete q[k]; } return q; }; // what was saved under a player's earlier name
+const OLD = { 'test-player': 'mara', maya: 'tess', ray: 'jay' }, renamed = (q) => { for (const k in OLD) if (q?.[k]) { q[OLD[k]] ||= q[k]; delete q[k]; } return q; }; // what was saved under a player's earlier name
 const take = (q) => { renamed(q?.picks); for (const k in NAMES) if (typeof q?.names?.[k] === 'string' && q.names[k].trim()) names[k] = q.names[k].slice(0, 40); for (const w in PICKS) for (const k of STROKES) { const v = q?.picks?.[w]?.[k]; if (SWINGS[v]?.stroke === k) picks[w][k] = v; } };
 try { take(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { kept = false; }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ names, picks })); } catch { kept = false; } };
@@ -27,7 +27,7 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ names, pic
 // only what was changed is kept, so that a player whose look changes in the repo changes here too
 const LKEY = 'paddle-player-look-changes', looks = copyOf(LOOKS), before = (q) => { // the older way kept every player whole: what was only the repo's look of the time is dropped, and mouths had other words
   for (const l of Object.values(q || {})) { if (l.mouth === 'open') l.mouth = 'open smile'; else if (l.mouth === 'closed') l.mouth = l.face?.smile > 0.3 ? 'smile' : 'relaxed'; } const e = q?.mara?.earrings; if (e?.style === 'hoops' && e.size === 0.35) delete q.mara.earrings; return q; };
-try { const now = localStorage.getItem(LKEY), q = now ? JSON.parse(now) : before(renamed(JSON.parse(localStorage.getItem('paddle-player-looks') || 'null'))); for (const k in looks) mend(looks[k], q?.[k]); } catch { kept = false; }
+try { const now = localStorage.getItem(LKEY), q = now ? renamed(JSON.parse(now)) : before(renamed(JSON.parse(localStorage.getItem('paddle-player-looks') || 'null'))); for (const k in looks) mend(looks[k], q?.[k]); } catch { kept = false; }
 const changes = (a, b) => { const o = {}; for (const k in a) { if (a[k] && typeof a[k] === 'object') { const d = changes(a[k], b[k] || {}); if (Object.keys(d).length) o[k] = d; } else if (a[k] !== b[k]) o[k] = a[k]; } return o; };
 const keepLooks = () => { try { localStorage.setItem(LKEY, JSON.stringify(changes(looks, LOOKS))); } catch { kept = false; } };
 // which balls a player can make a swing with: the ones it is meant for, less any that failed tools/pairtest.mjs

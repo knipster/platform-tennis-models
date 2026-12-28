@@ -7,7 +7,7 @@ import { LOOKS } from '../../../site/js/play/looks.js';
 import { hipArm, handsOnHips, handUp } from '../../../site/js/play/stand.js';
 import { oneSwing, heightOf, waiting, T } from '../../js/setup.js';
 
-export const player = (id) => ({ id, name: LOOKS[id].name, look: LOOKS[id], extras: [['ready', 'Ready'], ['hips', 'Hands on hips'], ['up', 'Hand up']], first: id === 'ray' ? 'hips' : 'ready', load: (progress, look = LOOKS[id]) => load(look) });
+export const player = (id) => ({ id, name: LOOKS[id].name, look: LOOKS[id], extras: [['ready', 'Ready'], ['hips', 'Hands on hips'], ['up', 'Hand up']], first: id === 'jay' ? 'hips' : 'ready', load: (progress, look = LOOKS[id]) => load(look) });
 
 async function load(look) {
   await new Promise(r => setTimeout(r, 20)); // the page says what it is doing first: a player takes about half a second to make
