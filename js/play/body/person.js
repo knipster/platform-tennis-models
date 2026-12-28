@@ -13,7 +13,7 @@ export const J = {}; names.forEach((n, i) => { J[n] = i; }); pair.forEach((n, i)
 
 /* ---------- the body. m muscle, f fat, g 1 for a woman's figure */
 export function shapeOf(look) {
-  const m = look.muscle ?? 0.4, f = look.weight ?? 0.3, g = look.figure === 'woman' ? 1 : 0, { S, E, W, hip, knee, ankle } = AT, mid = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], F1 = mid(E, W, 0.30), U1 = mid(S, E, 0.52);
+  const m = look.muscle ?? 0.4, f = 0.85 * (look.weight ?? 0.3), g = look.figure === 'woman' ? 1 : 0, { S, E, W, hip, knee, ankle } = AT, mid = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)], F1 = mid(E, W, 0.30), U1 = mid(S, E, 0.52);
   const rib = [0.415 + 0.090 * m + 0.03 * f - 0.05 * g, 0.62, 0.325 + 0.06 * m + 0.05 * f - 0.035 * g], waist = [0.368 + 0.050 * m + 0.14 * f - 0.05 * g, 0.50, 0.27 + 0.03 * m + 0.15 * f - 0.025 * g], hips = [0.420 + 0.040 * m + 0.100 * f + 0.035 * g, 0.36, 0.315 + 0.02 * m + 0.07 * f + 0.01 * g];
   const torso = (ax, y, z) => {
     let d = smin(egg(ax, y, z, 0, 4.08, -0.015, ...rib), egg(ax, y, z, 0, 3.62, 0.005 + 0.05 * f, ...waist), 0.22); d = smin(d, egg(ax, y, z, 0, 3.16, -0.02, ...hips), 0.20);
@@ -37,6 +37,7 @@ export const TOPS = { // ease: how far the cloth stands off the trunk and the ar
 };
 export const BOTTOMS = { joggers: { ease: 0.034, knee: 0.040, end: 0.034, stop: 0.47, fold: 1, band: 1 }, pants: { ease: 0.034, knee: 0.042, end: 0.064, stop: 0.31, fold: 1 }, leggings: { ease: 0.010, knee: 0.010, end: 0.010, stop: 0.44, fold: 0.25 }, shorts: { ease: 0.055, knee: 0.080, end: 0.1, stop: 2.02, fold: 0.7 }, skirt: { cover: 0.050, ease: 0.010, knee: 0.010, end: 0.010, stop: 0.44, fold: 0.25 } };
 
+const CROTCH = 2.87;
 export function dress(look) {
   const B = shapeOf(look), T = { ...TOPS[look.top?.style] || TOPS['quarter-zip'] }, sl = look.top?.sleeves, L = { ...BOTTOMS[look.bottom?.style] || BOTTOMS.joggers }, { S, E, W } = AT, big = 0.6 + 0.6 * B.f, k = T.fold; if (sl === 'pushed' && T.cuff > 1) T.cuff = 1.42; if (sl === 'short' || T.cuff < 1) { T.cuff = 0.62; T.arm = max(T.arm, 0.045); }
   const sleeve = (ax, y, z, sd) => { // folds gather inside the elbow and above the cuff
@@ -44,8 +45,8 @@ export function dress(look) {
     if (T.cuff > 1) { d -= k * 0.0135 * sin(t * 33 + 1.7 * sin(a + 0.6 + sd) + sd) * (0.35 + 0.65 * step(-0.5, 0.9, cos(a - 1.2))) * bump(t, 1.03, 0.26); d -= k * 0.0105 * sin(t * 40 + 2.1 * sin(a * 1.0 + 2 + sd)) * bump(t, T.cuff - 0.18, 0.17) * (T.cuff < 1.5 ? 1.7 : 1); d -= k * 0.009 * sin(t * 23 + 2.6 * sin(a + 1 - sd)) * bump(t, 0.52, 0.24); }
     return d;
   };
-  const trunk = (ax, y, z, sd) => {
-    const a = atan2(z, ax); let d = B.torso(ax, y, z) - T.ease - 0.018 * step(3.7, 3.2, y); if (y < 3.45) d = smin(d, max(B.leg(ax, y, z), B.torso(ax, y, z) - 0.10) - (L.cover || L.ease) - 0.026, 0.10);
+  const trunk = (ax, y, z, sd) => { // the cloth hangs straight across the middle of the back and seat
+    const a = atan2(z, ax); let d = B.torso(ax + 0.13 * bump(ax, 0, 0.17) * step(3.62, 3.40, y), y, z) - T.ease - 0.018 * step(3.7, 3.2, y); if (y < 3.45) d = smin(d, max(B.leg(ax, y, z), B.torso(ax, y, z) - 0.10) - (L.cover || L.ease) - 0.026, 0.10);
     if (T.quilt) { const r = Math.abs(sin((y - 3.0) * PI / 0.185)); return d - 0.030 * r ** 0.55 * step(4.72, 4.62, y) + 0.012; }
     d -= k * 0.0125 * sin(y * 25 + 2.0 * sin(a * 1.5 + 0.7 + sd) + 1.2 * cos(ax * 7)) * bump(y, 3.46, 0.26) * (0.35 + 0.65 * step(0.12, 0.42, ax)); // round the waist
     d -= k * 0.0135 * sin((ax * 1.15 + y * 0.9) * 26 + 2.4 * z + sd) * bump(ax, 0.40, 0.13) * bump(y, 4.13, 0.24); // pulled toward the armpit
@@ -59,7 +60,7 @@ export function dress(look) {
     if (L.stop > 1) d = min(d, rod(ax, y, z, [0.27, 2.9, 0], [0.285, 2.0, 0.01], 0.33 + 0.05 * B.f, 0.300 + 0.04 * B.f)) - 0.010 * q * sin(a * 4 + sd) * step(2.7, 2.1, y);
     d -= q * 0.0140 * sin(y * 27 + 1.8 * sin(a + 0.5 + sd)) * bump(y, 1.72, 0.24) * (0.4 + 0.6 * step(0.4, -0.5, sin(a))); // behind the knee
     d -= q * 0.0125 * sin(y * 24 + 2.2 * sin(a + sd) + sd) * bump(y, L.stop + 0.24, 0.17) * (L.stop < 1 ? 1 : 0); d -= q * 0.0130 * sin((y + ax * 1.5) * 21 + sd) * bump(y, 2.92, 0.18) * step(-0.05, 0.2, z) * step(0.03, 0.12, ax); d -= q * 0.008 * sin((y * 0.8 - ax) * 17 + 2 * sin(a)) * bump(y, 2.4, 0.3);
-    d = smin(d, B.torso(ax, y, z) - min(0.03, L.ease), 0.13) + 0.034 * step(T.hem + 0.03, T.hem + 0.16, y); return y < 2.86 ? smax(d, 0.007 * step(2.86, 2.70, y) - ax, 0.045 * step(2.86, 2.66, y) + 0.002) : d; // the legs stay apart
+    d = smin(d, B.torso(ax + 0.08 * bump(ax, 0, 0.16) * step(3.62, 3.40, y), y, z) - min(0.03, L.ease), 0.13) + (L.cover ? 0.075 : L.stop > 1 ? 0.075 : 0.034) * step(T.hem + 0.03, T.hem + 0.16, y); return smax(d, min(0.010 + 0.014 * step(2.8, 2.4, y) - ax, CROTCH - y), 0.03); // the legs stay apart
   };
   return { B, T, L, top, bottom, sleeve: sleeveOnly, trunk: trunkOnly, big };
 }
@@ -81,11 +82,11 @@ export function topCage(T, mats) {
 // trousers: a seat of 16 columns that parts into two legs of twelve
 export function bottomCage(L, mats) {
   const c = new Cage(), rows = [], N = 16; for (const [i, y] of [3.56, 3.36, 3.18, 3.02].entries()) rows.push(RING(N).map(a => c.point([0.46 * sin(a), y, -0.02 + 0.33 * cos(a)], i ? null : [1, y]))); c.skin(rows, (i, j) => mats.seat(i, j));
-  const low = rows[3], under = [0.75, 0.5, 0.25].map(t => c.point([0, 2.90, lerp(-0.2, 0.2, t) - 0.02])); // back to front is 0.25 to 0.75
+  const low = rows[3], under = [0.75, 0.5, 0.25].map(t => c.point([0, CROTCH + 0.01, lerp(-0.2, 0.2, t) - 0.02])); // back to front is 0.25 to 0.75
   const ys = L.stop > 1 ? [2.76, 2.5, 2.25, L.stop] : [2.76, 2.48, 2.20, 1.94, 1.74, 1.54, 1.30, 1.04, 0.80, L.stop + 0.13, L.stop];
   for (const s of [1, -1]) {
     const r0 = [...Array(9).keys()].map(j => low[(s > 0 ? j : N - j) % N]).concat([under[2], under[1], under[0]]), R = [r0], ang = [...Array(9).keys()].map(i => -PI / 4 + i * PI * 1.5 / 8).concat([1.25 + 0.125, 1.5, 1.625].map(v => v * PI));
-    ys.forEach((y, i) => { const r = y > 1.74 ? lerp(0.2, 0.3, (y - 1.74) / 1.2) : 0.17; R.push(ang.map(w => c.point([s * (0.26 + r * sin(w)), y, r * cos(w)], i === ys.length - 1 ? [1, y] : null))); }); c.skin(R, (i, j) => mats.leg(i, j, R.length - 1));
+    ys.forEach((y, i) => { const r = y > 1.74 ? lerp(0.2, 0.3, (y - 1.74) / 1.2) : 0.17; R.push(ang.map(w => c.point([s * (0.26 + r * sin(w)), y, r * cos(w)], i === ys.length - 1 ? [1, y] : ['side', s]))); }); c.skin(R, (i, j) => mats.leg(i, j, R.length - 1));
   } return c;
 }
 
@@ -97,10 +98,12 @@ export function armWeights(x, y, z, sleeve = 1) {
   const tri = (t) => [max(0, 1 - 2 * t), 1 - abs(2 * t - 1), max(0, 2 * t - 1)], A = tri(tw), B = tri(ro), half = 0.5 * mid, near = 1 - step(0.10, 0.45, a); // a turn is shared between three joints, so the sleeve never wrings
   put(w, J['clav' + s], (1 - on) * 0.65); put(w, J.chest, (1 - on) * 0.35); put(w, J['delt' + s], on * up * near); ['swing', 'half', 'upper'].forEach((n, i) => put(w, J[n + s], on * up * (1 - near) * (1 - half) * A[i])); ['fore', 'mid', 'roll'].forEach((n, i) => put(w, J[n + s], on * el * (1 - half) * B[i])); put(w, J['elbow' + s], on * half * (el + up * (1 - near))); return w;
 }
-export function trunkWeights(x, y, z) {
-  const w = {}, a = step(3.34, 3.74, y), b = step(3.76, 4.22, y), s = x < 0 ? 'R' : 'L', c = step(0.10, 0.44, abs(x)) * step(4.26, 4.58, y) * 0.8; put(w, J.pelvis, 1 - a); put(w, J.spine, a * (1 - b)); put(w, J.chest, a * b * (1 - c)); put(w, J['clav' + s], a * b * c); if (y < 3.14) { const k = 0.55 * step(3.14, 2.86, y), l = legWeights(x, y, z); for (const j in w) w[j] *= 1 - k; for (const j in l) put(w, j, l[j] * k); } const n = step(4.74, 4.98, y); if (n) { for (const j in w) w[j] *= 1 - n; put(w, J.neck, n); } return w;
+// a skirt goes with the thighs, more so further down, and stretches across between them
+export function skirtWeights(x, y, z) { const w = {}, l = step(-0.34, 0.34, x), k = step(3.42, 2.86, y), mid = 4 * k * (1 - k) * 0.6; put(w, J.pelvis, (1 - k) * (1 - mid)); for (const [s, v] of [['L', l], ['R', 1 - l]]) { put(w, J['groin' + s], mid * v); put(w, J['thigh' + s], k * (1 - mid) * v); } return w; }
+export function trunkWeights(x, y, z, skirt = false) { // the hem goes with whatever it hangs over, so that never shows through it
+  const w = {}, a = step(3.34, 3.74, y), b = step(3.76, 4.22, y), s = x < 0 ? 'R' : 'L', c = step(0.10, 0.44, abs(x)) * step(4.26, 4.58, y) * 0.8; put(w, J.pelvis, 1 - a); put(w, J.spine, a * (1 - b)); put(w, J.chest, a * b * (1 - c)); put(w, J['clav' + s], a * b * c); if (y < 3.40) { const k = 0.94 * step(3.36, 2.96, y), l = (skirt ? skirtWeights : legWeights)(x, y, z); for (const j in w) w[j] *= 1 - k; for (const j in l) put(w, j, l[j] * k); } const n = step(4.74, 4.98, y); if (n) { for (const j in w) w[j] *= 1 - n; put(w, J.neck, n); } return w;
 }
 export function legWeights(x, y, z) {
-  const w = {}, l = step(-0.09, 0.09, x), down = step(3.24, 2.86, y), knee = step(1.94, 1.56, y), mid = 4 * knee * (1 - knee) * 0.5, g = 4 * down * (1 - down) * 0.6; put(w, J.pelvis, (1 - down) * (1 - g));
+  const w = {}, r = 0.012 + 0.078 * step(2.55, 2.88, y), l = step(-r, r, x), down = step(3.24, 2.86, y), knee = step(1.94, 1.56, y), mid = 4 * knee * (1 - knee) * 0.5, g = 4 * down * (1 - down) * 0.6; put(w, J.pelvis, (1 - down) * (1 - g));
   for (const [s, k] of [['L', l], ['R', 1 - l]]) { if (k < 0.001) continue; put(w, J['groin' + s], k * g); put(w, J['thigh' + s], k * down * (1 - g) * (1 - knee) * (1 - mid)); put(w, J['shin' + s], k * down * knee * (1 - mid)); put(w, J['bend' + s], k * down * mid); } return w;
 }
