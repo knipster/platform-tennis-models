@@ -12,7 +12,7 @@ import { fingerBones } from './body/wear.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), vec = (a) => V(...a), THIGH = 1.46, SHIN = 1.44, ANKLE = 0.3;
 
 /* ---------- one material for everybody. aSurf: rough, sheen, weave (kind + strength) and shade. aCloth: place on the cloth, in feet */
-let MAT; export const material = () => MAT ||= (() => {
+const MATS = []; export const material = (smiles = false) => MATS[+smiles] ||= (() => { // those who smile have a face that moves, which takes a shader of its own
   const extra = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSurf; attribute vec2 aCloth; varying vec4 vSurf; varying vec2 vCloth;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf; vCloth = aCloth;').replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -32,9 +32,10 @@ let MAT; export const material = () => MAT ||= (() => {
 /* ---------- meshes, one for each look and level of detail. 0 far, 1 near, 2 close up */
 const tri = (c, h) => THREE.ShapeUtils.triangulateShape(c.map(p => new THREE.Vector2(...p)), h.map(r => r.map(p => new THREE.Vector2(...p)))), MADE = new Map();
 export function geometryOf(look, q) {
-  const key = q + JSON.stringify(look); let e = MADE.get(key); if (e) { e.used++; return e; } const { piece: o } = build(look, q, tri), n = o.p.length / 3, g = new THREE.BufferGeometry(), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4);
+  const key = q + JSON.stringify(look); let e = MADE.get(key); if (e) { e.used++; return e; } const { piece: o, calm } = build(look, q, tri), n = o.p.length / 3, g = new THREE.BufferGeometry(), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4);
   o.w.forEach((w, i) => { let left = 255; w.forEach(([j, v], k) => { si[i * 4 + k] = j; const b = Math.round(v * 255); sw[i * 4 + k] = b; left -= b; }); sw[i * 4] += left; });
   const nn = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) nn[i * 4 + k] = Math.round(clamp(o.n[i * 3 + k], -1, 1) * 127);
+  if (calm) { const p = new Float32Array(n * 3), m = new Float32Array(n * 3); p.set(calm.p, calm.at); m.set(calm.n, calm.at); g.morphAttributes.position = [new THREE.BufferAttribute(p, 3)]; g.morphAttributes.normal = [new THREE.BufferAttribute(m, 3)]; g.morphTargetsRelative = true; }
   g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(o.c, v => Math.round(Math.sqrt(clamp(v, 0, 1)) * 255)), 3, true)); g.setAttribute('aSurf', new THREE.Float32BufferAttribute(o.s, 4)); g.setAttribute('aCloth', new THREE.Float32BufferAttribute(o.t, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); g.setIndex(n > 65535 ? new THREE.BufferAttribute(Uint32Array.from(o.ix), 1) : new THREE.BufferAttribute(Uint16Array.from(o.ix), 1)); g.boundingSphere = new THREE.Sphere(V(0, 3, 0), 6);
   e = { g, key, used: 1 }; MADE.set(key, e); return e;
 }
@@ -76,11 +77,11 @@ export class Player {
   constructor(look, size = null, detail = 1) {
     this.look = look; this.s = size ?? (look.height || 5.8) / 5.8; this.detail = detail === true ? 0 : detail === false ? 1 : detail; this.kit = look; this.root = new THREE.Group(); this.bones = new Bones(); this.made = geometryOf(look, this.detail);
     // the joints are plain numbers and not objects, so three.js can't work out how far the mesh reaches: it is told
-    const m = this.mesh = new THREE.SkinnedMesh(this.made.g, material()); m.bindMode = 'detached'; m.boundingSphere = new THREE.Sphere(V(0, 3 * this.s, 0), 7); m.computeBoundingSphere = m.computeBoundingBox = () => {}; m.bind(this.bones, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m); this.head = new THREE.Object3D(); this.handR = new THREE.Object3D(); this.handL = new THREE.Object3D(); this.pad = new THREE.Object3D(); this.root.add(this.head, this.handR, this.handL, this.pad);
-    this.sway = { v: V(), a: V(), t: -1 }; this.q = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.q[n] = Q(); this.c = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.c[n] = V();
+    const m = this.mesh = new THREE.SkinnedMesh(this.made.g, material(!!this.made.g.morphAttributes.position)); m.bindMode = 'detached'; m.boundingSphere = new THREE.Sphere(V(0, 3 * this.s, 0), 7); m.computeBoundingSphere = m.computeBoundingBox = () => {}; m.bind(this.bones, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.root.add(m); this.head = new THREE.Object3D(); this.handR = new THREE.Object3D(); this.handL = new THREE.Object3D(); this.pad = new THREE.Object3D(); this.root.add(this.head, this.handR, this.handL, this.pad);
+    this.ease = { v: 0, t: -1 }; this.sway = { v: V(), a: V(), t: -1 }; this.q = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.q[n] = Q(); this.c = {}; for (const n of ['pelvis', 'spine', 'chest', 'neck', 'head']) this.c[n] = V();
   }
   // another look, and if need be another level of detail
-  set(look, detail = this.detail) { this.detail = detail; const e = geometryOf(look, detail), was = this.made; this.made = e; this.mesh.geometry = e.g; this.look = this.kit = look; this.s = (look.height || 5.8) / 5.8; letGo(was); }
+  set(look, detail = this.detail) { this.detail = detail; const e = geometryOf(look, detail), was = this.made; this.made = e; this.mesh.geometry = e.g; this.mesh.material = material(!!e.g.morphAttributes.position); this.mesh.updateMorphTargets(); if (!e.g.morphAttributes.position) this.mesh.morphTargetInfluences = undefined; this.look = this.kit = look; this.s = (look.height || 5.8) / 5.8; letGo(was); }
   // joint j takes what rested at b to c, turned by q
   put(j, q, b, c, stretch = 1) { const s = this.s, M = m1.makeRotationFromQuaternion(q), e = M.elements, a = this.bones.boneMatrices, o = j * 16; for (let k = 0; k < 12; k++) a[o + k] = k % 4 === 3 ? 0 : e[k] * s * stretch; v1.copy(b).applyQuaternion(q).multiplyScalar(s * stretch); a[o + 12] = c.x - v1.x; a[o + 13] = c.y - v1.y; a[o + 14] = c.z - v1.z; a[o + 15] = 1; }
   // where joint j now has a point that rested at p
@@ -108,6 +109,7 @@ export class Player {
       const fist = e > 0 && held, both = !fist && held && this.close(a, o, W, e), shape = fist ? fingers('grip', GRIP, S === 'L') : fingers(both ? 'open' : 'loose', both ? OPEN : g(I.free + 1) > 0.9 ? SPREAD : OPEN, S === 'L'); m1.fromArray(this.bones.boneMatrices, J['hand' + S] * 16); for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) { m2.multiplyMatrices(m1, shape[f * 3 + j]); m2.toArray(this.bones.boneMatrices, J[['f1', 'f2', 'f3', 'f4', 'th'][f] + 'abc'[j] + S] * 16); }
       const h = e > 0 ? this.handR : this.handL; h.position.copy(W); h.quaternion.copy(rot.hand); if (e > 0) { const ax = V(...heading(T, _o, F.a)), f = V(...heading(T, _o, F.f)), pad = this.pad; pad.position.set(...toWorld(T, _o, F.P)).addScaledVector(ax, -1.1); const x = V().crossVectors(ax, f).normalize(); m2.makeBasis(x, ax, V().crossVectors(x, ax)).setPosition(pad.position); m2.toArray(this.bones.boneMatrices, J.paddle * 16); pad.quaternion.setFromRotationMatrix(m2); }
     }
+    if (this.mesh.morphTargetInfluences) this.face(held && !given, side > 0 ? this.handR : this.handL, now);
     if (!held) this.bones.boneMatrices.fill(0, J.paddle * 16, J.paddle * 16 + 15);
     // legs
     for (const [j, e, S] of [[I.footL, -1, 'L'], [I.footR, 1, 'R']]) {
@@ -130,6 +132,11 @@ export class Player {
   }
   close(a, o, W) { const d = Math.hypot(a[o + I.pad] - a[o + I.ax] * REACH - W.x, a[o + I.pad + 1] - a[o + I.ax + 1] * REACH - W.y, a[o + I.pad + 2] - a[o + I.ax + 2] * REACH - W.z); return d < 1.1 * this.s; }
   // a ponytail or braid lags behind the head and hangs down
+  // a smile is let go for a swing: quickly once the paddle hand leaves the ready position for the ball, and back slowly
+  face(plays, hand, now) {
+    const w = V().subVectors(hand.position, this.c.chest).divideScalar(this.s).applyQuaternion(Q().copy(this.q.chest).invert()), ramp = (v, a, b) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, to = plays ? Math.max(ramp(w.y, -0.90, -0.55), ramp(w.z, 1.08, 1.35)) : 0, e = this.ease, dt = now - e.t;
+    e.v = e.t < 0 || dt < 0 || dt > 0.25 ? to : e.v + (to - e.v) * (1 - Math.exp(-dt / (to > e.v ? 0.07 : 0.45))); e.t = now; this.mesh.morphTargetInfluences[0] = e.v;
+  }
   hair(now) {
     const y = this.sway, h = this.at(J.head, TAIL[0]), dt = now - y.t; if (y.t < 0 || dt > 0.25 || dt < 0 || h.distanceTo(y.p) > 2) { y.v.set(0, 0, 0); y.a.set(0, 0, 0); } else if (dt > 0) { const n = Math.ceil(dt / 0.012), k = dt / n; const move = V().subVectors(h, y.p).multiplyScalar(1 / dt); for (let i = 0; i < n; i++) { const pull = move.clone().multiplyScalar(-0.16).sub(y.a); y.v.addScaledVector(pull, 90 * k).multiplyScalar(Math.exp(-7 * k)); y.a.addScaledVector(y.v, k); } y.a.clampLength(0, 0.9); } y.t = now; y.p = h.clone();
     const down = V(0, -1, 0).applyQuaternion(this.q.head), hang = V(y.a.x, -1.6 + Math.abs(y.a.y) * 0.2 + y.a.y * 0.3, y.a.z).normalize(); let c = h; for (let i = 0; i < 3; i++) { const qq = Q().setFromUnitVectors(down, down.clone().lerp(hang, [0.45, 0.75, 0.95][i]).normalize()).multiply(this.q.head); this.put(J['tail' + (i + 1)], qq, TAIL[i], c); if (i < 2) c = this.at(J['tail' + (i + 1)], TAIL[i + 1]); }

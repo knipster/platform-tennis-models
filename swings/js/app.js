@@ -24,8 +24,12 @@ const take = (q) => { renamed(q?.picks); for (const k in NAMES) if (typeof q?.na
 try { take(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { kept = false; }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ names, picks })); } catch { kept = false; } };
 // the looks, kept the same way
-const LKEY = 'paddle-player-looks', looks = copyOf(LOOKS); try { const q = renamed(JSON.parse(localStorage.getItem(LKEY) || 'null')); for (const k in looks) mend(looks[k], q?.[k]); } catch { kept = false; }
-const keepLooks = () => { try { localStorage.setItem(LKEY, JSON.stringify(looks)); } catch { kept = false; } };
+// only what was changed is kept, so that a player whose look changes in the repo changes here too
+const LKEY = 'paddle-player-look-changes', looks = copyOf(LOOKS), before = (q) => { // the older way kept every player whole: what was only the repo's look of the time is dropped, and mouths had other words
+  for (const l of Object.values(q || {})) { if (l.mouth === 'open') l.mouth = 'open smile'; else if (l.mouth === 'closed') l.mouth = l.face?.smile > 0.3 ? 'smile' : 'relaxed'; } const e = q?.mara?.earrings; if (e?.style === 'hoops' && e.size === 0.35) delete q.mara.earrings; return q; };
+try { const now = localStorage.getItem(LKEY), q = now ? JSON.parse(now) : before(renamed(JSON.parse(localStorage.getItem('paddle-player-looks') || 'null'))); for (const k in looks) mend(looks[k], q?.[k]); } catch { kept = false; }
+const changes = (a, b) => { const o = {}; for (const k in a) { if (a[k] && typeof a[k] === 'object') { const d = changes(a[k], b[k] || {}); if (Object.keys(d).length) o[k] = d; } else if (a[k] !== b[k]) o[k] = a[k]; } return o; };
+const keepLooks = () => { try { localStorage.setItem(LKEY, JSON.stringify(changes(looks, LOOKS))); } catch { kept = false; } };
 // which balls a player can make a swing with: the ones it is meant for, less any that failed tools/pairtest.mjs
 const levels = (who, id) => LEVELS.filter(l => suits(id, l) && !MISFITS[who]?.[id]?.includes(l));
 
