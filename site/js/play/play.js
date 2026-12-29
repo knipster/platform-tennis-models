@@ -12,6 +12,7 @@ const blob = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fal
 
 // how many pixels tall somebody six feet high is, standing at p
 export const tall = (cam, px, p) => 6 * px / (2 * Math.tan(cam.fov * Math.PI / 360)) / Math.max(1, cam.position.distanceTo(p));
+const _pm = new THREE.Matrix4(), _pq = [0, 0, 0];
 export class Play {
   // four: who plays, as crew.js deals them, the first two against the last two
   constructor(point, { cast = true, trail = true, four = deal(1)[0], fine = false } = {}) {
@@ -35,9 +36,10 @@ export class Play {
   mark() { if (this.lines) for (const s of this.shots) { s.g.visible = this.t >= s.a; const m = this.pmat[this.t < s.b ? 0 : 1]; s.g.children.forEach(c => { c.material = m; }); } }
   set(t) {
     t = Math.min(this.length, Math.max(0, t)); this.t = t; const u = Math.min(this.b.frames - 1.001, t * FPS), i = Math.floor(u), k = u - i, B = this.buf;
-    this.b.players.forEach((p, n) => { const d = p.data, a = i * POSE, b = a + POSE; for (let j = 0; j < POSE; j++) B[j] = lerp(d[a + j], d[b + j], k); this.figs[n].pose(B, 0, t); this.blobs[n].position.set((B[I.pel] * 2 + B[I.footL] + B[I.footR]) / 4, 0.012, (B[I.pel + 2] * 2 + B[I.footL + 2] + B[I.footR + 2]) / 4); const w = Math.hypot(B[I.footL] - B[I.footR], B[I.footL + 2] - B[I.footR + 2]); this.blobs[n].scale.setScalar(1.15 + w * 0.32); this.blobs[n].material.uniforms.k.value = 0.62; });
-    const q = this.ballAt(t, [0, 0, 0]); this.ball.position.set(...q); this.spot.position.set(q[0], 0.014, q[2]); const h = Math.max(0, q[1]); this.spot.scale.setScalar(0.17 + h * 0.022); this.spot.material.uniforms.k.value = 0.75 / (1 + h * 0.13);
-    const live = t > this.b.ball.start && t < this.b.ball.end + 0.35, m = new THREE.Matrix4(); for (let j = 0; j < this.TR; j++) { const tt = t - (j + 1) * 0.0045, on = live && tt > this.b.ball.start && tt < this.b.ball.end; if (on) this.b.ball.at(tt, q); const s = on ? R * 0.92 * (1 - (j + 1) / (this.TR + 1)) : 0; m.makeScale(s, s, s).setPosition(q[0], q[1], q[2]); this.trail.setMatrixAt(j, m); } this.trail.instanceMatrix.needsUpdate = true;
+    const pls = this.b.players;
+    for (let n = 0; n < pls.length; n++) { const d = pls[n].data, a = i * POSE, b = a + POSE; for (let j = 0; j < POSE; j++) B[j] = lerp(d[a + j], d[b + j], k); this.figs[n].pose(B, 0, t); this.blobs[n].position.set((B[I.pel] * 2 + B[I.footL] + B[I.footR]) / 4, 0.012, (B[I.pel + 2] * 2 + B[I.footL + 2] + B[I.footR + 2]) / 4); const w = Math.hypot(B[I.footL] - B[I.footR], B[I.footL + 2] - B[I.footR + 2]); this.blobs[n].scale.setScalar(1.15 + w * 0.32); this.blobs[n].material.uniforms.k.value = 0.62; }
+    const q = this.ballAt(t, _pq); this.ball.position.set(q[0], q[1], q[2]); this.spot.position.set(q[0], 0.014, q[2]); const h = Math.max(0, q[1]); this.spot.scale.setScalar(0.17 + h * 0.022); this.spot.material.uniforms.k.value = 0.75 / (1 + h * 0.13);
+    const live = t > this.b.ball.start && t < this.b.ball.end + 0.35; for (let j = 0; j < this.TR; j++) { const tt = t - (j + 1) * 0.0045, on = live && tt > this.b.ball.start && tt < this.b.ball.end; if (on) this.b.ball.at(tt, q); const s = on ? R * 0.92 * (1 - (j + 1) / (this.TR + 1)) : 0; _pm.makeScale(s, s, s).setPosition(q[0], q[1], q[2]); this.trail.setMatrixAt(j, _pm); } this.trail.instanceMatrix.needsUpdate = true;
     this.mark();
   }
   // a real ball is a speck from across the court, so draw it up to twice its size far away

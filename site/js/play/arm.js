@@ -65,6 +65,7 @@ const cost = (r, n) => { let c = 0; for (let i = 0; i < n; i++) c += r[i] * r[i]
 // goals: [which place or direction in F, x, y, z, weight]. prior and lam: the arm to stay near, and how much. Changes q, answers what is left over
 export function solve(q, s, goals, prior, lam, { hit = 1, tries = 24 } = {}) {
   let n = residual(q, s, goals, prior, lam, hit, R0), c = cost(R0, n), mu = 1e-3;
+  if (c < 1e-7) { q[3] = max(0, q[3]); return c; }
   for (let it = 0; it < tries; it++) {
     for (let j = 0; j < 7; j++) { const v = q[j], h = 1e-4; q[j] = v + h; residual(q, s, goals, prior, lam, hit, R1); q[j] = v; const K = J[j]; for (let i = 0; i < n; i++) K[i] = (R1[i] - R0[i]) / h; }
     let better = false, was = c; for (let t = 0; t < 5; t++) {
@@ -73,7 +74,7 @@ export function solve(q, s, goals, prior, lam, { hit = 1, tries = 24 } = {}) {
       for (let i = 0; i < 7; i++) Q[i] = q[i] + clamp(A[i * 8 + 7], -0.5, 0.5); Q[7] = q[7]; const m = residual(Q, s, goals, prior, lam, hit, R1), d = cost(R1, m);
       if (d < c) { for (let i = 0; i < 7; i++) q[i] = Q[i]; for (let i = 0; i < m; i++) R0[i] = R1[i]; c = d; n = m; mu = max(1e-6, mu * 0.3); better = true; break; } mu *= 8;
     }
-    if (!better || was - c < 1e-7) break;
+    if (!better || was - c < 1e-7 || c < 1e-7) break;
   }
   q[3] = max(0, q[3]); return c;
 }
@@ -85,10 +86,10 @@ const EVEN = [0.16, 0.16, 0.13, 0.10, 0.13, 0.22, 0.34], some = (k) => EVEN.map(
 export const SPINE = 1.38;
 // frame of the shoulders: pel [x, y, z], lean [x, z], chest turn, tip (paddle shoulder up, radians), side 1 right-handed or -1 left-handed
 export function shoulders(px, py, pz, lx, lz, yaw, tip, s, side, T = {}) {
-  const l = hypot(lx, SPINE, lz), U = T.U ||= [0, 0, 0], X = T.X ||= [0, 0, 0], Z = T.Z ||= [0, 0, 0], C = T.C ||= [0, 0, 0], ux = lx / l, uy = SPINE / l, uz = lz / l; let zx = sin(yaw), zy = 0, zz = cos(yaw); const d = zx * ux + zz * uz; zx -= d * ux; zy -= d * uy; zz -= d * uz; const m = hypot(zx, zy, zz); zx /= m; zy /= m; zz /= m;
+  const l = hypot(lx, SPINE, lz), U = T.U ||= [0, 0, 0], X = T.X ||= [0, 0, 0], Z = T.Z ||= [0, 0, 0], C = T.C ||= [0, 0, 0], UP = T.up ||= [0, 0, 0], ux = lx / l, uy = SPINE / l, uz = lz / l; let zx = sin(yaw), zy = 0, zz = cos(yaw); const d = zx * ux + zz * uz; zx -= d * ux; zy -= d * uy; zz -= d * uz; const m = hypot(zx, zy, zz); zx /= m; zy /= m; zz /= m;
   // right = forward x up in this handedness, then out to the paddle's side, then tipped
   const rx = (zy * uz - zz * uy) * side, ry = (zz * ux - zx * uz) * side, rz = (zx * uy - zy * ux) * side, c = cos(tip), k = sin(tip);
-  X[0] = c * rx + k * ux; X[1] = c * ry + k * uy; X[2] = c * rz + k * uz; U[0] = c * ux - k * rx; U[1] = c * uy - k * ry; U[2] = c * uz - k * rz; Z[0] = zx; Z[1] = zy; Z[2] = zz; C[0] = px + ux * SPINE * s; C[1] = py + uy * SPINE * s; C[2] = pz + uz * SPINE * s; T.s = s; T.side = side; T.up = [ux, uy, uz]; return T;
+  X[0] = c * rx + k * ux; X[1] = c * ry + k * uy; X[2] = c * rz + k * uz; U[0] = c * ux - k * rx; U[1] = c * uy - k * ry; U[2] = c * uz - k * rz; Z[0] = zx; Z[1] = zy; Z[2] = zz; C[0] = px + ux * SPINE * s; C[1] = py + uy * SPINE * s; C[2] = pz + uz * SPINE * s; T.s = s; T.side = side; UP[0] = ux; UP[1] = uy; UP[2] = uz; return T;
 }
 // e: 1 for the paddle arm, -1 for the free arm
 export const toBody = (T, p, e = 1) => { const x = p[0] - T.C[0], y = p[1] - T.C[1], z = p[2] - T.C[2]; return turnIn(T, [x, y, z], e); };
@@ -157,18 +158,39 @@ const FREE = some(1.1), KEEP = [0.5, 0.5, 0.45, 0.4, 0.4, 0.5, 0.6], P0 = new Fl
 export function follow(q, s, hand, palm, wn, { first = false, tries = 2, near = null, axis = null } = {}) {
   OTHER = near; try { return chase(q, s, hand, palm, wn, first, tries, axis); } finally { OTHER = null; }
 }
-// points along the paddle arm and handle, o, as the free arm sees them
-export const nearArm = (T, o) => [[F.E, 0], [F.E, 0.33], [F.E, 0.67], [F.W, 0], [F.G, 0]].map(([i, k]) => { const j = i === F.E ? F.W : i; return toBody(T, toWorld(T, [0, 1, 2].map(n => o[i + n] + (o[j + n] - o[i + n]) * k), 0), -1); });
+// points along the paddle arm and handle, o, as the free arm sees them (exact x-mirror in orthonormal shoulder frame T, zero allocations)
+const _NA = Array.from({ length: 5 }, () => [0, 0, 0]), _NA4 = _NA.slice(0, 4);
+export function nearArm(T, o, four = false) {
+  const ex = o[3], ey = o[4], ez = o[5], dx = o[6] - ex, dy = o[7] - ey, dz = o[8] - ez;
+  _NA[0][0] = -ex; _NA[0][1] = ey; _NA[0][2] = ez;
+  _NA[1][0] = -(ex + dx * 0.33); _NA[1][1] = ey + dy * 0.33; _NA[1][2] = ez + dz * 0.33;
+  _NA[2][0] = -(ex + dx * 0.67); _NA[2][1] = ey + dy * 0.67; _NA[2][2] = ez + dz * 0.67;
+  _NA[3][0] = -o[6]; _NA[3][1] = o[7]; _NA[3][2] = o[8];
+  if (four) return _NA4;
+  _NA[4][0] = -o[9]; _NA[4][1] = o[10]; _NA[4][2] = o[11];
+  return _NA;
+}
+const _g1 = [F.G, 0, 0, 0, 5], _g2 = [F.n, 0, 0, 0, 0], _cg = [];
 function chase(q, s, hand, palm, wn, first, tries, axis) {
-  const g = [[F.G, hand[0], hand[1], hand[2], 5]]; if (wn > 0.01) g.push([F.n, palm[0], palm[1], palm[2], wn]); if (axis) g.push(...axis); /* more to go by, such as which way the handle runs for a second hand on it */
-  if (first) { q.set(LOOSE); solve(q, s, g, LOOSE, FREE, { hit: 2, tries: 60 }); return q; }
-  for (let i = 0; i < 7; i++) { const a = FREE[i] * FREE[i], b = KEEP[i] * KEEP[i]; P0[i] = (a * LOOSE[i] + b * q[i]) / (a + b); L0[i] = sqrt(a + b); } solve(q, s, g, P0, L0, { hit: 2, tries }); return q;
+  _cg.length = 0;
+  _g1[1] = hand[0]; _g1[2] = hand[1]; _g1[3] = hand[2]; _cg.push(_g1);
+  if (wn > 0.01) { _g2[1] = palm[0]; _g2[2] = palm[1]; _g2[3] = palm[2]; _g2[4] = wn; _cg.push(_g2); }
+  if (axis) for (let i = 0; i < axis.length; i++) _cg.push(axis[i]); /* more to go by, such as which way the handle runs for a second hand on it */
+  if (first) { q.set(LOOSE); solve(q, s, _cg, LOOSE, FREE, { hit: 2, tries: 60 }); return q; }
+  for (let i = 0; i < 7; i++) { const a = FREE[i] * FREE[i], b = KEEP[i] * KEEP[i]; P0[i] = (a * LOOSE[i] + b * q[i]) / (a + b); L0[i] = sqrt(a + b); } solve(q, s, _cg, P0, L0, { hit: 2, tries }); return q;
 }
 // Smoothing can leave the free arm brushing the body or the paddle arm. Moves it clear, hand as near as can be to where it was. True if it had to
+const _clg = [[F.G, 0, 0, 0, 1.5]];
 export function clear(q, s, near) {
   place(q, s, T0); const o = T0; let hit = inside(o[3], o[4], o[5], s, 0.04) > 0 || inside(o[6], o[7], o[8], s, 0.05) > 0 || inside((o[3] + o[6]) / 2, (o[4] + o[7]) / 2, (o[5] + o[8]) / 2, s, 0.07) > 0;
-  for (let i = 0; i <= 4 && !hit; i++) for (const p of near) if (hypot(o[3] + (o[6] - o[3]) * i / 4 - p[0], o[4] + (o[7] - o[4]) * i / 4 - p[1], o[5] + (o[8] - o[5]) * i / 4 - p[2]) < 0.28 * s) hit = true;
-  if (!hit) return false; SELF.set(q); OTHER = near; try { solve(q, s, [[F.G, o[9], o[10], o[11], 1.5]], SELF, HOLD, { hit: 3, tries: 8 }); } finally { OTHER = null; } return true;
+  if (!hit) {
+    const r2 = (0.28 * s) ** 2, ex = o[3], ey = o[4], ez = o[5], dx = (o[6] - ex) * 0.25, dy = (o[7] - ey) * 0.25, dz = (o[8] - ez) * 0.25;
+    for (let i = 0; i <= 4 && !hit; i++) {
+      const qx = ex + dx * i, qy = ey + dy * i, qz = ez + dz * i;
+      for (let j = 0; j < near.length; j++) { const p = near[j], ux = qx - p[0], uy = qy - p[1], uz = qz - p[2]; if (ux * ux + uy * uy + uz * uz < r2) { hit = true; break; } }
+    }
+  }
+  if (!hit) return false; SELF.set(q); OTHER = near; _clg[0][1] = o[9]; _clg[0][2] = o[10]; _clg[0][3] = o[11]; try { solve(q, s, _clg, SELF, HOLD, { hit: 3, tries: 8 }); } finally { OTHER = null; } return true;
 }
 // what an arm is doing that a real one can't: [joint, how many degrees too far]. Empty when all is well. The tests use this
 export function strain(q, R = RANGE) {

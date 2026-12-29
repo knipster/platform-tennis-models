@@ -42,7 +42,7 @@ export function factsOf(point) {
 }
 
 /* ---------- the work */
-const MOVES = new Map(), WAYS = new Map(), jobs = new Map(), KEEP = 96; // about half a megabyte each
+const MOVES = new Map(), WAYS = new Map(), jobs = new Map(), KEEP = 48; // about half a megabyte each (~24 MB cap, fits 10 courts + prefetch)
 const part = (id) => ({ height: LOOKS[id].height, swings: PICKS[id] });
 let hands = null, slice = null;
 export function hire(n = typeof navigator === 'undefined' ? 0 : Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1))) { // start the workers. 0: none
