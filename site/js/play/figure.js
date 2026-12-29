@@ -15,8 +15,24 @@ function merge(parts) { const p = [], n = [], c = [], ix = []; for (const [g, co
 const at = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz));
 const ball = (w = 20, h = 14) => new THREE.SphereGeometry(1, w, h), dome = () => new THREE.SphereGeometry(1, 22, 9, 0, Math.PI * 2, 0, Math.PI * 0.53);
 function headGeo(k) { // faces +z, neck joint at the origin
-  const sk = k.skin, a = [[ball(24, 18), sk, at(0, 0.50, 0.02, 0.285, 0.36, 0.325)], [ball(), sk, at(0, 0.33, 0.085, 0.20, 0.185, 0.22)], [new THREE.CylinderGeometry(0.155, 0.175, 0.36, 14), sk, at(0, 0.10, -0.03)], [ball(10, 8), sk, at(0, 0.45, 0.335, 0.042, 0.062, 0.06)]];
-  for (const e of [-1, 1]) { a.push([ball(10, 8), sk, at(e * 0.283, 0.46, -0.0, 0.035, 0.08, 0.055)], [ball(10, 8), '#1c1a19', at(e * 0.112, 0.535, 0.305, 0.026, 0.034, 0.018)], [ball(10, 6), k.hair, at(e * 0.115, 0.615, 0.30, 0.062, 0.014, 0.022, 0, 0, e * -0.08)]); }
+  const sk = k.skin, lip = '#' + new THREE.Color(sk).lerp(new THREE.Color('#9f4d4a'), 0.42).getHexString();
+  const a = [
+    [ball(24, 18), sk, at(0, 0.50, 0.02, 0.282, 0.355, 0.322)],
+    [ball(18, 14), sk, at(0, 0.33, 0.085, 0.195, 0.185, 0.218)],
+    [new THREE.CylinderGeometry(0.152, 0.172, 0.36, 14), sk, at(0, 0.10, -0.03)],
+    [ball(12, 10), sk, at(0, 0.455, 0.328, 0.038, 0.056, 0.052)], // softer nose bridge/tip
+    [ball(12, 8), lip, at(0, 0.332, 0.282, 0.068, 0.015, 0.022, 0.08)], // gentle natural mouth
+  ];
+  for (const e of [-1, 1]) {
+    a.push(
+      [ball(10, 8), sk, at(e * 0.280, 0.46, 0.0, 0.033, 0.078, 0.052)], // ear
+      [ball(12, 10), '#edeae4', at(e * 0.108, 0.532, 0.290, 0.038, 0.025, 0.024)], // warm sclera
+      [ball(10, 8), '#43352b', at(e * 0.108, 0.530, 0.308, 0.021, 0.021, 0.012)], // iris
+      [ball(8, 6), '#171514', at(e * 0.108, 0.530, 0.317, 0.011, 0.011, 0.007)], // pupil
+      [ball(10, 6), sk, at(e * 0.108, 0.553, 0.300, 0.044, 0.013, 0.024, 0.18, 0, e * -0.06)], // relaxed upper lid
+      [ball(10, 6), k.hair, at(e * 0.112, 0.606, 0.296, 0.058, 0.013, 0.020, 0, 0, e * -0.08)] // brow
+    );
+  }
   const cuff = new THREE.TorusGeometry(0.268, 0.062, 8, 26).rotateX(Math.PI / 2);
   if (k.hat === 'beanie') { a.push([dome(), k.cap, at(0, 0.60, -0.015, 0.315, 0.36, 0.352, -0.1)], [cuff, k.trim, at(0, 0.655, -0.012, 1.09, 1.15, 1.23, -0.1)]); if (k.pom) a.push([ball(12, 10), k.trim, at(0, 1.0, -0.055, 0.105)]); }
   else if (k.hat === 'band') { a.push([dome(), k.hair, at(0, 0.545, -0.035, 0.305, 0.36, 0.34, -0.32)], [cuff, k.cap, at(0, 0.655, -0.005, 1.06, 1.35, 1.22, -0.1)]); }
@@ -59,8 +75,8 @@ class Cloth {
   ring(tube, i, c, x, z, a, b, q = 1, tilt = 0, t = null) { const SEG = this.seg; let o = (this.tubes[tube] + i * SEG) * 3; for (let j = 0; j < SEG; j++) { const w = j / SEG * Math.PI * 2; let cs = Math.cos(w), sn = Math.sin(w); if (q !== 1) { cs = Math.sign(cs) * Math.abs(cs) ** q; sn = Math.sign(sn) * Math.abs(sn) ** q; } let nx = 0, ny = 0, nz = 0; const ca = cs * a, sb = sn * b; this.p[o] = c.x + x.x * ca + z.x * sb; this.p[o + 1] = c.y + x.y * ca + z.y * sb; this.p[o + 2] = c.z + x.z * ca + z.z * sb; const na = cs / a, nb = sn / b, l = Math.hypot(na, nb) || 1; nx = (x.x * na + z.x * nb) / l; ny = (x.y * na + z.y * nb) / l; nz = (x.z * na + z.z * nb) / l; if (t) { nx += t.x * tilt; ny += t.y * tilt; nz += t.z * tilt; const m = Math.hypot(nx, ny, nz); nx /= m; ny /= m; nz /= m; } this.n[o] = nx; this.n[o + 1] = ny; this.n[o + 2] = nz; o += 3; } }
   paint(tube, i, f) { const SEG = this.seg; let o = (this.tubes[tube] + i * SEG) * 3; for (let j = 0; j < SEG; j++) { const k = f(j / SEG * Math.PI * 2); this.c[o++] = k[0]; this.c[o++] = k[1]; this.c[o++] = k[2]; } }
 }
-// limb stations: distance along (0 to 1 is the first bone, 1 to 2 the second) and radius
-const ARM = [[-0.2, 0.06], [-0.13, 0.15], [-0.02, 0.212], [0.12, 0.232], [0.26, 0.228], [0.44, 0.215], [0.64, 0.205], [0.84, 0.197], [1.0, 0.195], [1.16, 0.19], [1.36, 0.178], [1.58, 0.154], [1.78, 0.126], [1.86, 0.123], [1.9, 0.120], [1.905, 0.09]];
+// limb stations: distance along (0 to 1 is the first bone, 1 to 2 the second) and radius — tucked neatly into the shoulder without protruding behind it
+const ARM = [[-0.06, 0.09], [0.0, 0.185], [0.06, 0.220], [0.16, 0.230], [0.28, 0.224], [0.46, 0.212], [0.65, 0.203], [0.84, 0.196], [1.0, 0.194], [1.16, 0.189], [1.36, 0.177], [1.58, 0.154], [1.78, 0.126], [1.86, 0.123], [1.9, 0.120], [1.905, 0.09]];
 const LEG = [[-0.06, 0.30], [0.08, 0.355], [0.26, 0.345], [0.46, 0.312], [0.66, 0.272], [0.84, 0.242], [1.0, 0.232], [1.14, 0.222], [1.32, 0.222], [1.52, 0.204], [1.72, 0.176], [1.84, 0.166], [1.93, 0.178], [1.99, 0.178], [2.0, 0.1]];
 // the wrist, from inside the sleeve to inside the palm: distance past the joint, half width across, half depth, and how far it lies toward the back of the hand
 const WRIST = [[-0.20, 0.100, 0.092, 0], [-0.13, 0.100, 0.088, 0], [-0.08, 0.099, 0.084, 0.002], [-0.04, 0.099, 0.081, 0.005], [0, 0.100, 0.079, 0.008], [0.04, 0.103, 0.077, 0.012], [0.08, 0.108, 0.074, 0.018], [0.12, 0.110, 0.068, 0.024], [0.17, 0.095, 0.052, 0.028]], TURN = 0.115;
@@ -78,6 +94,10 @@ function farPieces(k) { // in the order head, shoe, shoe, paddle hand, free hand
 }
 
 const [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9] = Array.from({ length: 10 }, () => V());
+const [_up, _pel, _fH, _rH, _fC, _sp, _cR, _cF, _c, _rollR, _S, _E, _W, _pin, _h, _n, _hx, _wf, _ax, _pf, _px, _B, _El, _pole, _bend, _lf, _hipJ, _ank, _qTmp, _bx, _bz] = Array.from({ length: 31 }, () => V());
+_up.set(0, 1, 0);
+const setW = (T, o, i, e, out) => { const x = o[i] * e, y = o[i + 1], z = o[i + 2]; return out.set(T.X[0] * x + T.U[0] * y + T.Z[0] * z + T.C[0], T.X[1] * x + T.U[1] * y + T.Z[1] * z + T.C[1], T.X[2] * x + T.U[2] * y + T.Z[2] * z + T.C[2]); };
+const setH = (T, o, i, e, out) => { const x = o[i] * e, y = o[i + 1], z = o[i + 2]; return out.set(T.X[0] * x + T.U[0] * y + T.Z[0] * z, T.X[1] * x + T.U[1] * y + T.Z[1] * z, T.X[2] * x + T.U[2] * y + T.Z[2] * z); };
 export class Figure {
   constructor(kit, scale = 1, far = false) {
     const L = this.L = far ? FAR : FULL; this.s = scale; this.kit = kit; this.root = new THREE.Group(); const m = mat(), mesh = (g) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; this.root.add(q); return q; };
@@ -96,42 +116,70 @@ export class Figure {
   }
   limb(tube, S, A, B, E, bend, puff) { // A root, B joint, E end; bend is the hinge axis
     const u1 = a0.subVectors(B, A), u2 = a1.subVectors(E, B), L1 = u1.length(), L2 = u2.length(); u1.divideScalar(L1); u2.divideScalar(L2); const c = a2, d = a3, z = a4, r = 0.2;
-    S.forEach(([u, rad], i) => {
+    for (let i = 0; i < S.length; i++) {
+      const u = S[i][0], rad = S[i][1];
       if (u < 1 - r) { c.copy(A).addScaledVector(u1, u * L1); d.copy(u1); } else if (u > 1 + r) { c.copy(B).addScaledVector(u2, (u - 1) * L2); d.copy(u2); }
       else { const k = (u - 1 + r) / (2 * r), p0 = a5.copy(B).addScaledVector(u1, -r * L1), p2 = a6.copy(B).addScaledVector(u2, r * L2); c.set(0, 0, 0).addScaledVector(p0, (1 - k) ** 2).addScaledVector(B, 2 * k * (1 - k)).addScaledVector(p2, k * k); d.copy(u1).lerp(u2, k).normalize(); }
       z.crossVectors(bend, d).normalize(); const x = a7.crossVectors(d, z).normalize(); const next = S[Math.min(i + 1, S.length - 1)], prev = S[Math.max(i - 1, 0)], sl = clampN((prev[1] - next[1]) / Math.max(0.08, (next[0] - prev[0]))); const q = rad * this.s * (this.kit.vest && tube < 3 && u < 0.45 ? 0.84 : 1) * (1 + puff * Math.sin(u * 9)); this.cloth.ring(tube, i, c, x, z, q, q * 1.04, 1, sl, d);
-    });
+    }
   }
   // the skin over a wrist: a smooth curve from the forearm's line, f, into the hand's, h. x runs across the hand toward the thumb
   wrist(tube, W, f, h, x) {
-    const s = this.s, c = a0, d = a1, X = a2, z = a3; WRIST.forEach(([u, a, b, back], i) => {
+    const s = this.s, c = a0, d = a1, X = a2, z = a3;
+    for (let i = 0; i < WRIST.length; i++) {
+      const [u, a, b, back] = WRIST[i];
       if (u <= -TURN) { c.copy(W).addScaledVector(f, u * s); d.copy(f); } else if (u >= TURN) { c.copy(W).addScaledVector(h, u * s); d.copy(h); }
       else { const k = (u + TURN) / (2 * TURN); c.copy(W).addScaledVector(f, -TURN * s * (1 - k) ** 2).addScaledVector(h, TURN * s * k * k); d.copy(f).lerp(h, k).normalize(); }
       X.copy(x).addScaledVector(d, -x.dot(d)).normalize(); z.crossVectors(d, X); c.addScaledVector(z, back * s); this.cloth.ring(tube, i, c, z, X, b * s, a * s, 1, 0, d);
-    });
+    }
   }
   // two bones from A towards T, hinged so the joint swings out toward pole
   reach(A, T, L1, L2, pole, B, E) { const d = a8.subVectors(T, A); let D = d.length(); const M = (L1 + L2) * 0.997; d.divideScalar(D || 1); if (D > M) D = M; D = Math.max(D, Math.abs(L1 - L2) + 0.12); E.copy(A).addScaledVector(d, D); const x = (L1 * L1 - L2 * L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, L1 * L1 - x * x)), p = a9.copy(pole).addScaledVector(d, -pole.dot(d)).normalize(); B.copy(A).addScaledVector(d, x).addScaledVector(p, h); return p; }
   pose(a, o = 0) {
-    const s = this.s, g = (k) => a[o + k], v = (k) => V(g(k), g(k + 1), g(k + 2)), up = V(0, 1, 0), pel = v(I.pel), hy = g(I.hip), cy = g(I.chest), held = g(I.side) !== 0, side = g(I.side) < 0 ? -1 : 1; if (!held) this.stand(a, o);
-    const fH = V(Math.sin(hy), 0, Math.cos(hy)), rH = V(-Math.cos(hy), 0, Math.sin(hy)), fC = V(Math.sin(cy), 0, Math.cos(cy)), T = shoulders(pel.x, pel.y, pel.z, g(I.lean), g(I.lean + 1), cy, g(I.tip), s, side, this.T ||= {}), sp = V(...T.up);
+    const s = this.s, pel = _pel.set(a[o + I.pel], a[o + I.pel + 1], a[o + I.pel + 2]), hy = a[o + I.hip], cy = a[o + I.chest], held = a[o + I.side] !== 0, side = a[o + I.side] < 0 ? -1 : 1; if (!held) this.stand(a, o);
+    _fH.set(Math.sin(hy), 0, Math.cos(hy)); _rH.set(-Math.cos(hy), 0, Math.sin(hy)); _fC.set(Math.sin(cy), 0, Math.cos(cy));
+    const T = shoulders(pel.x, pel.y, pel.z, a[o + I.lean], a[o + I.lean + 1], cy, a[o + I.tip], s, side, this.T ||= {});
+    _sp.set(T.up[0], T.up[1], T.up[2]);
     // torso
-    const cR = V(), cF = V(), c = V(), rollR = V(...T.X).multiplyScalar(side), TORSO = this.L.torso; TORSO.forEach(([y, w, d, k], i) => { const t = Math.max(0, Math.min(1, y / SPINE)); cR.copy(rH).lerp(rollR, k); const l = cR.length(); cR.divideScalar(l || 1); cF.crossVectors(cR, sp).negate().normalize(); if (cF.dot(fH) + cF.dot(fC) < 0) cF.negate(); c.copy(pel).addScaledVector(sp, y * s).addScaledVector(fH, Math.sin(t * Math.PI) * 0.02); const pf = this.kit.puffer && y > -0.3 && y < 1.3 ? 1 + (i % 2 ? 0.035 : -0.02) : 1, prev = TORSO[Math.max(0, i - 1)], next = TORSO[Math.min(TORSO.length - 1, i + 1)], sl = clampN((prev[1] - next[1]) / Math.max(0.1, next[0] - prev[0])); this.cloth.ring(0, i, c, cR, cF, w * s * pf, d * s * pf, 0.86, sl, sp); });
-    // arms: joint angles in, places out. The paddle goes where the hand holds it
-    for (const e of [1, -1]) {
-      const q = e > 0 ? _q1 : _q2; for (let j = 0; j < 8; j++) q[j] = g((e > 0 ? I.arm : I.free) + j); place(q, s, _o); const S = V(...toWorld(T, _o, F.S, e)), E = V(...toWorld(T, _o, F.E, e)), W = V(...toWorld(T, _o, F.W, e)); this.limb(e > 0 ? 1 : 2, this.L.arm, S, E, W, V(...heading(T, _o, F.pin, e)), 0.02);
-      const m = e > 0 ? this.handR : this.handL, right = side * e > 0, h = V(...heading(T, _o, F.h, e)), n = V(...heading(T, _o, F.n, e)); m.position.copy(W); basis(m, V().crossVectors(h, n), h, n); if (!this.far) this.wrist(e > 0 ? 5 : 6, W, V().subVectors(W, E).normalize(), h, V().crossVectors(h, n)); m.scale.setScalar(s); if (!this.far) { const fist = e > 0 ? held : g(I.both) > 0.5, k = (fist ? 'grip' : 'open') + (right ? 'R' : 'L') + (e > 0 ? '' : 'f'); m.geometry = once(this.kit, k, () => handGeo(e > 0 ? this.kit.gloveR || this.kit.skin : this.kit.glove, fist, !right)); }
-      if (e > 0) { const ax = V(...heading(T, _o, F.a)), f = V(...heading(T, _o, F.f)); this.pad.position.set(...toWorld(T, _o, F.P)).addScaledVector(ax, -1.1); basis(this.pad, V().crossVectors(ax, f), ax, f); this.pad.scale.setScalar(1); }
+    _rollR.set(T.X[0] * side, T.X[1] * side, T.X[2] * side); const TORSO = this.L.torso;
+    for (let i = 0; i < TORSO.length; i++) {
+      const [y, w, d, k] = TORSO[i], t = Math.max(0, Math.min(1, y / SPINE));
+      _cR.copy(_rH).lerp(_rollR, k); const l = _cR.length(); _cR.divideScalar(l || 1);
+      _cF.crossVectors(_cR, _sp).negate().normalize(); if (_cF.dot(_fH) + _cF.dot(_fC) < 0) _cF.negate();
+      _c.copy(pel).addScaledVector(_sp, y * s).addScaledVector(_fH, Math.sin(t * Math.PI) * 0.02);
+      const pf = this.kit.puffer && y > -0.3 && y < 1.3 ? 1 + (i % 2 ? 0.035 : -0.02) : 1, prev = TORSO[Math.max(0, i - 1)], next = TORSO[Math.min(TORSO.length - 1, i + 1)], sl = clampN((prev[1] - next[1]) / Math.max(0.1, next[0] - prev[0]));
+      this.cloth.ring(0, i, _c, _cR, _cF, w * s * pf, d * s * pf, 0.86, sl, _sp);
     }
-    const B = V(), E = V(), pole = V(); let bend;
+    // arms: joint angles in, places out. The paddle goes where the hand holds it
+    for (let ei = 0; ei < 2; ei++) {
+      const e = ei === 0 ? 1 : -1, q = e > 0 ? _q1 : _q2, baseI = o + (e > 0 ? I.arm : I.free);
+      for (let j = 0; j < 8; j++) q[j] = a[baseI + j];
+      place(q, s, _o);
+      setW(T, _o, F.S, e, _S); setW(T, _o, F.E, e, _E); setW(T, _o, F.W, e, _W); setH(T, _o, F.pin, e, _pin);
+      this.limb(e > 0 ? 1 : 2, this.L.arm, _S, _E, _W, _pin, 0.02);
+      const m = e > 0 ? this.handR : this.handL, right = side * e > 0;
+      setH(T, _o, F.h, e, _h); setH(T, _o, F.n, e, _n); _hx.crossVectors(_h, _n);
+      m.position.copy(_W); basis(m, _hx, _h, _n);
+      if (!this.far) { _wf.subVectors(_W, _E).normalize(); this.wrist(e > 0 ? 5 : 6, _W, _wf, _h, _hx); }
+      m.scale.setScalar(s);
+      if (!this.far) { const fist = e > 0 ? held : a[o + I.both] > 0.5, k = (fist ? 'grip' : 'open') + (right ? 'R' : 'L') + (e > 0 ? '' : 'f'); m.geometry = once(this.kit, k, () => handGeo(e > 0 ? this.kit.gloveR || this.kit.skin : this.kit.glove, fist, !right)); }
+      if (e > 0) { setH(T, _o, F.a, 1, _ax); setH(T, _o, F.f, 1, _pf); setW(T, _o, F.P, 1, this.pad.position).addScaledVector(_ax, -1.1); _px.crossVectors(_ax, _pf); basis(this.pad, _px, _ax, _pf); this.pad.scale.setScalar(1); }
+    }
     // legs
-    for (const [j, e, tube] of [[I.footL, -1, 3], [I.footR, 1, 4]]) {
-      const yaw = g(j + 3), pitch = g(j + 4), f = V(Math.sin(yaw), 0, Math.cos(yaw)), hipJ = pel.clone().addScaledVector(rH, e * 0.245 * s).addScaledVector(up, -0.08 * s), ank = V(g(j), g(j + 1) + (ANKLE + Math.max(0, pitch) * 0.33) * s, g(j + 2)).addScaledVector(f, (-0.1 + Math.max(0, pitch) * 0.05) * s);
-      pole.copy(f).multiplyScalar(0.75).addScaledVector(fH, 0.45).addScaledVector(rH, e * 0.12); const q = this.reach(hipJ, ank, THIGH * s, SHIN * s, pole, B, E).clone(); bend = V().crossVectors(V().subVectors(E, hipJ), q).normalize(); this.limb(tube, this.L.leg, hipJ, B, E, bend, 0.012);
-      const sh = this.shoes[e < 0 ? 0 : 1], pull = E.distanceTo(ank), pt = Math.min(1.1, pitch + pull * 1.6); sh.position.copy(E); sh.rotation.set(pt, yaw, 0, 'YXZ'); sh.scale.setScalar(s);
+    for (let li = 0; li < 2; li++) {
+      const j = li === 0 ? I.footL : I.footR, e = li === 0 ? -1 : 1, tube = li === 0 ? 3 : 4;
+      const yaw = a[o + j + 3], pitch = a[o + j + 4];
+      _lf.set(Math.sin(yaw), 0, Math.cos(yaw));
+      _hipJ.copy(pel).addScaledVector(_rH, e * 0.245 * s).addScaledVector(_up, -0.08 * s);
+      _ank.set(a[o + j], a[o + j + 1] + (ANKLE + Math.max(0, pitch) * 0.33) * s, a[o + j + 2]).addScaledVector(_lf, (-0.1 + Math.max(0, pitch) * 0.05) * s);
+      _pole.copy(_lf).multiplyScalar(0.75).addScaledVector(_fH, 0.45).addScaledVector(_rH, e * 0.12);
+      _qTmp.copy(this.reach(_hipJ, _ank, THIGH * s, SHIN * s, _pole, _B, _El));
+      _wf.subVectors(_El, _hipJ); _bend.crossVectors(_wf, _qTmp).normalize();
+      this.limb(tube, this.L.leg, _hipJ, _B, _El, _bend, 0.012);
+      const sh = this.shoes[li], pull = _El.distanceTo(_ank), pt = Math.min(1.1, pitch + pull * 1.6); sh.position.copy(_El); sh.rotation.set(pt, yaw, 0, 'YXZ'); sh.scale.setScalar(s);
     }
     // head
-    const hd = g(I.headY), hp = g(I.headP); this.head.position.copy(pel).addScaledVector(sp, 1.45 * s); this.head.rotation.set(-hp * 0.75, hd, 0, 'YXZ');
+    const hd = a[o + I.headY], hp = a[o + I.headP]; this.head.position.copy(pel).addScaledVector(_sp, 1.45 * s); this.head.rotation.set(-hp * 0.75, hd, 0, 'YXZ');
     if (this.solid) this.carry();
     this.cloth.g.attributes.position.needsUpdate = this.cloth.g.attributes.normal.needsUpdate = true;
   }
@@ -145,5 +193,5 @@ export class Figure {
   dispose() { this.root.traverse(o => o.geometry?.dispose()); }
 }
 const _q1 = new Float64Array(8), _q2 = new Float64Array(8), _o = new Float64Array(F.N);
-const clampN = (v) => Math.min(0.9, Math.max(-0.9, v)), _B = new THREE.Matrix4();
-function basis(o, x, y, z) { if (!z) z = V().crossVectors(x, y).normalize(); x = V().crossVectors(y, z).normalize(); _B.makeBasis(x, y, z); o.quaternion.setFromRotationMatrix(_B); }
+const clampN = (v) => Math.min(0.9, Math.max(-0.9, v)), _BM = new THREE.Matrix4();
+function basis(o, x, y, z) { if (!z) { _bz.crossVectors(x, y).normalize(); z = _bz; } _bx.crossVectors(y, z).normalize(); _BM.makeBasis(_bx, y, z); o.quaternion.setFromRotationMatrix(_BM); }

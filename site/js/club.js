@@ -79,20 +79,22 @@ export class Club {
   figure(c, w, q) {
     const p = c.people[w]; while (q > 0 && !shaped(p.look, q, q === 1 ? 1 : 4)) q--; let f = p.fig; if (q > (f ? f.detail : 0) && --this.finer < 0) q = f ? f.detail : 0; if (!f) { f = p.fig = new Player(p.look, null, q); f.root.userData.play = f.mesh.userData.play = 1; f.mesh.castShadow = this.cast; c.root.add(f.root); } else if (f.detail !== q) f.set(p.look, q); return f;
   }
-  hide(c) { c.people.forEach(p => { if (p.fig) p.fig.root.visible = false; }); if (c.show) { for (let k = 0; k < 5; k++) this.blobs.setMatrixAt(c.i * 5 + k, _m.makeScale(0, 0, 0)); this.balls.setMatrixAt(c.i, _m); for (let k = 0; k < TR; k++) this.trail.setMatrixAt(c.i * TR + k, _m); c.show = false; this.dirty = true; } }
+  hide(c) { c.people.forEach(p => { if (p.fig) p.fig.root.visible = false; }); if (c.show) { for (let k = 0; k < 5; k++) this.blobs.setMatrixAt(c.i * 5 + k, _m.makeScale(0, 0, 0)); this.balls.setMatrixAt(c.i, _m); for (let k = 0; k < TR; k++) this.trail.setMatrixAt(c.i * TR + k, _m); c.show = false; this.dirty = this.ballDirty = this.trailDirty = true; } }
   // out of the way while a single point is being watched
   show(on) { this.group.visible = on; if (!on) this.courts.forEach(c => this.hide(c)); }
   // put everybody where they are now. px: the height of the picture in pixels
   see(cam, px) {
     if (!this.group.visible) return;
-    cam.updateMatrixWorld(); _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lens = px / (2 * Math.tan(cam.fov * Math.PI / 360)); this.dirty = false; this.finer = this.joins > 50 ? 99 : 1; this.drawn = { near: 0, far: 0, posed: 0 };
+    cam.updateMatrixWorld(); _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lens = px / (2 * Math.tan(cam.fov * Math.PI / 360)); this.dirty = this.ballDirty = this.trailDirty = false; this.finer = this.joins > 50 ? 99 : 1; this.drawn = { near: 0, far: 0, posed: 0 };
     for (const c of this.courts) {
-      c.away = c.box.distanceToPoint(cam.position); if (!_f.intersectsBox(c.box)) c.away += 300; const b = c.at >= 0 && this.have(c) ? c.b : null; if (!b || !_f.intersectsBox(c.box)) { this.hide(c); c.seen = -9; continue; } if (!c.show) { c.show = this.dirty = true; c.seen = -9; }
+      c.away = c.box.distanceToPoint(cam.position); if (!_f.intersectsBox(c.box)) c.away += 300; const b = c.at >= 0 && this.have(c) ? c.b : null; if (!b || !_f.intersectsBox(c.box)) { this.hide(c); c.seen = -9; continue; } if (!c.show) { c.show = this.dirty = this.ballDirty = true; c.seen = -9; }
       const dc = c.box.distanceToPoint(cam.position), size = 6 * lens / Math.max(1, dc), gap = (size > 90 ? 0 : size > 42 ? 1 / 32 : 1 / 21) * this.ease, now = this.time, due = now - c.seen >= gap - 0.004 || now < c.seen;
       if (due) { c.seen = c.seen < 0 ? now - this.random() * gap : Math.max(c.seen + gap, now - gap); for (let w = 0; w < 4; w++) this.person(c, b, w, cam, lens); this.dirty = true; } else c.people.forEach(p => { this.drawn[p.isFar ? 'far' : 'near']++; });
       this.ball(c, b, cam);
     }
-    if (this.dirty) { this.blobs.instanceMatrix.needsUpdate = this.dark.needsUpdate = true; } this.balls.instanceMatrix.needsUpdate = this.trail.instanceMatrix.needsUpdate = true;
+    if (this.dirty) { this.blobs.instanceMatrix.needsUpdate = this.dark.needsUpdate = true; }
+    if (this.ballDirty) this.balls.instanceMatrix.needsUpdate = true;
+    if (this.trailDirty) this.trail.instanceMatrix.needsUpdate = true;
   }
   person(c, b, w, cam, lens) {
     const i = b.order.indexOf(w), P = _pose; if (c.walk) sample(c.walk.players[w], c.walk.frames, c.t, P); else sample(b.players[i].data, b.frames, c.t, P);
@@ -105,9 +107,9 @@ export class Club {
     if (d) { sample(d, n, t, _hold); q[0] = _hold[I.off]; q[1] = _hold[I.off + 1] + 0.12; q[2] = _hold[I.off + 2]; } else b.ball.at(clamp(t, b.ball.start, b.ball.end), q); return 1;
   }
   ball(c, b, cam) {
-    const on = this.ballAt(c, b, c.t, _q), [x, z] = spot(c, _q[0], _q[2]), y = c.y + _q[1]; c.ball.set(x, y, z); const far = clamp(cam.position.distanceTo(_v.set(x, y, z)) / 24, 1, 2), r = R * far * on; _m.makeScale(r, r, r).setPosition(x, y, z); this.balls.setMatrixAt(c.i, _m);
+    const on = this.ballAt(c, b, c.t, _q), [x, z] = spot(c, _q[0], _q[2]), y = c.y + _q[1]; c.ball.set(x, y, z); const far = clamp(cam.position.distanceTo(_v.set(x, y, z)) / 24, 1, 2), r = R * far * on; _m.makeScale(r, r, r).setPosition(x, y, z); this.balls.setMatrixAt(c.i, _m); this.ballDirty = true;
     const h = Math.max(0, _q[1]), s = (0.17 + h * 0.022) * on, k = c.i * 5 + 4; _m.makeScale(s, 1, s).setPosition(x, c.y + 0.014, z); this.blobs.setMatrixAt(k, _m); this.dark.array[k] = 0.75 / (1 + h * 0.13); this.dirty = true;
-    const live = !c.walk && c.t > b.ball.start && c.t < b.ball.end + 0.35; if (!live && !c.trailed) return; c.trailed = live; for (let j = 0; j < TR; j++) { const t = c.t - (j + 1) * 0.013, go = live && t > b.ball.start && t < b.ball.end; if (go) b.ball.at(t, _q); const [tx, tz] = spot(c, _q[0], _q[2]), a = go ? R * far * 0.9 * (1 - (j + 1) / (TR + 1)) : 0; _m.makeScale(a, a, a).setPosition(tx, c.y + _q[1], tz); this.trail.setMatrixAt(c.i * TR + j, _m); }
+    const live = !c.walk && c.t > b.ball.start && c.t < b.ball.end + 0.35; if (!live && !c.trailed) return; c.trailed = live; this.trailDirty = true; for (let j = 0; j < TR; j++) { const t = c.t - (j + 1) * 0.013, go = live && t > b.ball.start && t < b.ball.end; if (go) b.ball.at(t, _q); const [tx, tz] = spot(c, _q[0], _q[2]), a = go ? R * far * 0.9 * (1 - (j + 1) / (TR + 1)) : 0; _m.makeScale(a, a, a).setPosition(tx, c.y + _q[1], tz); this.trail.setMatrixAt(c.i * TR + j, _m); }
   }
   // a big number over each court, for choosing by. active: the court being changed
   labels(on, active = -1) {

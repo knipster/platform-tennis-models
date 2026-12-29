@@ -75,7 +75,7 @@ async function start() {
         const k = STROKES.includes(what), c = list.map(([p, b]) => { if (!k) return b.clip(p.extras.some(e => e[0] === what) ? what : 'ready', hand, level); const id = picks[p.id][what], can = levels(p.id, id); return b.clip(id, hand, can.includes(level) || !can.length ? level : can.includes('middle') ? 'middle' : can[0]); }), n = c.length, tall = innerWidth < innerHeight * 0.8, rows = k && tall ? 2 : 1, gap = k ? (tall ? 5 : 5.6) : tall ? 2.15 : 2.9, per = Math.ceil(n / rows), at = c.map((_, i) => { const r = Math.floor(i / per), m = Math.min(per, n - r * per); return [((m - 1) / 2 - i % per) * gap, r * 9 - (rows - 1) * 4.5]; });
         const hit = k ? Math.max(...c.map(q => q.hit)) : null, late = c.map(q => k ? hit - q.hit : 0);
         return { length: Math.max(...c.map((q, i) => q.length + late[i])), hit, high: c.some(q => q.high), ballSize: 0.104, wide: (per - 1) * gap + (k ? 6 : 3), rows,
-          draw(t, now) { c.forEach((q, i) => { slots[i].position.set(at[i][0], 0, at[i][1]); q.draw(Math.min(q.length, Math.max(0, t - late[i])), now); }); }, ballAt: () => null,
+          draw(t, now) { c.forEach((q, i) => { slots[i].position.set(at[i][0], 0, at[i][1]); q.draw(k ? Math.min(q.length, Math.max(0, t - late[i])) : (t + i * 0.43) % (q.length || 1), now + i * 0.37); }); }, ballAt: () => null,
           balls: (t) => c.map((q, i) => { const p = q.ballAt(t - late[i]); return p && Math.hypot(p[0], p[2]) < 7 && [p[0] + at[i][0], p[1], p[2] + at[i][1]]; }) };
       }, tick(ms) { for (const [, b] of list) b.tick?.(ms); } };
   };
@@ -87,7 +87,7 @@ async function start() {
     $('dress').disabled = !p.look; if (!p.look) dress(false); else if (!$('looks').hidden) open(); $('wait').hidden = true; menus(); fresh(); scene.updateMatrixWorld(true); if (S.view) go(true);
   };
   const named = [], tags = () => { $('tags').replaceChildren(); named.length = 0; if (body?.all) for (const [p, b] of body.all) { const s = document.createElement('span'); s.append(p.name, document.createElement('br'), feet(b.height())); $('tags').append(s); named.push(s); } }, V3 = new THREE.Vector3();
-  const place = () => named.forEach((s, i) => { const [, b] = body.all[i], q = body.slots[i].position; V3.set(q.x, b.height() + (stroke() ? 1.2 : 0.55), q.z).project(cam); s.style.transform = `translate(${((V3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - V3.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; s.style.visibility = V3.z < 1 ? 'visible' : 'hidden'; });
+  const place = () => named.forEach((s, i) => { const [, b] = body.all[i], q = body.slots[i].position; V3.set(q.x, b.height() + (stroke() ? 1.05 : 0.45), q.z).project(cam); const y = Math.max(158, (1 - V3.y) / 2 * innerHeight); s.style.transform = `translate(${((V3.x + 1) / 2 * innerWidth).toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; s.style.visibility = V3.z < 1 ? 'visible' : 'hidden'; });
 
   // changing a look: roughly while something moves, in full once it rests
   let wait = 0, rough = 0; const changed = () => JSON.stringify(looks[S.who]) !== JSON.stringify(LOOKS[S.who]), wear = (r) => { const h = body.height(); body.wear(looks[S.who], r); if (h !== body.height()) fresh(false); else show(); };

@@ -33,7 +33,7 @@ vec3 siteLight(vec3 p, vec3 n){
   if(uLamp > .001){
     float s = 0.;
     for(int c=0;c<${MAX_COURTS};c++){
-      vec4 C = uCourts[c]; if(C.w < .5) continue;
+      vec4 C = uCourts[c]; if(C.w < .5) break;
       vec2 q = p.xz - C.xy; float up = p.y - (C.w - 100.); vec3 m = n; if(C.z > .5){ vec2 R = uTurn[c]; q = vec2(q.x*R.x-q.y*R.y, q.x*R.y+q.y*R.x); m = vec3(n.x*R.x-n.z*R.y, n.y, n.x*R.y+n.z*R.x); }
       vec2 o = max(abs(q) - vec2(15.2, 30.2), 0.); float od = length(o); if(od > 46.) continue;
       float low = 1. - smoothstep(2.6, 5.2, up); float mask = mix(1., mix(.4,.24,low), smoothstep(0., .06, od)) * mix(1.,.16,smoothstep(3., 16., od)) * (1. - smoothstep(18., 46., od));
@@ -143,7 +143,7 @@ export function courtDeckMaterial(scheme, planks = 55) {
     // fixtures seen as soft reflections in the painted deck
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */`
       if(uLamp > .001){ vec3 V = normalize(vViewPosition), sp = vec3(0.);
-        for(int c=0;c<${MAX_COURTS};c++){ vec4 C = uCourts[c]; if(C.w<.5) continue; vec2 q = vWP.xz-C.xy, R = uTurn[c]; if(C.z>.5) q = vec2(q.x*R.x-q.y*R.y, q.x*R.y+q.y*R.x); q = abs(q); if(max(q.x-15.,q.y-30.)>.1) continue;
+        for(int c=0;c<${MAX_COURTS};c++){ vec4 C = uCourts[c]; if(C.w<.5) break; vec2 q = vWP.xz-C.xy, R = uTurn[c]; if(C.z>.5) q = vec2(q.x*R.x-q.y*R.y, q.x*R.y+q.y*R.x); q = abs(q); if(max(q.x-15.,q.y-30.)>.1) continue;
           for(int i=0;i<6;i++){ vec2 o = vec2(i<3?-13.2:13.2, float(i-(i<3?0:3)-1)*18.); if(C.z>.5) o = vec2(o.x*R.x+o.y*R.y, o.y*R.x-o.x*R.y);
             vec3 lw = vec3(C.x+o.x,${(DECK_H + 19.6).toFixed(2)}+C.w-100.,C.y+o.y)-vWP; float d2 = dot(lw,lw); vec3 l = (viewMatrix*vec4(lw/sqrt(d2),0.)).xyz; vec3 h = normalize(l+V);
             sp += pow(max(dot(normal,h),0.),70.)*(.25+.75*pow(1.-max(dot(V,h),0.),3.))*60./d2; } }
