@@ -251,19 +251,19 @@ function mouth(H, look, col, q, W) {
   return [lip(1), lip(-1), deep, ...(open ? teeth() : [])].map(o3);
 }
 function beard(H, look, col, q, W) {
-  const L = look.beard === 'short' ? 0.011 : look.beard === 'goatee' ? 0.015 : 0.028, part = look.beard === 'goatee' ? 0.42 : 1.66, hairc = col.beardC, f = H.f;
+  const L = look.beard === 'short' ? 0.012 : look.beard === 'goatee' ? 0.015 : 0.028, part = look.beard === 'goatee' ? 0.42 : 1.66, hairc = col.beardC, f = H.f;
   const cheek = (w) => { const t = abs(w) / part; return look.beard === 'goatee' ? -0.150 : lerp(-0.128, 0.035, step(0.30, 0.95, t)); }, C = [0, -0.12, 0.05];
   let rPrev = 0.24, rRow = 0.24;
   const s = sheet((u, v) => {
     const w = (u * 2 - 1) * part, y0 = cheek(w), e0 = Math.atan2(y0 - C[1], 0.20), e = lerp(e0, -1.18, v ** 1.35), d = dirOf(w, e);
     if (u === 0) rPrev = rRow;
     const r = out(f, C, d, rPrev); rPrev = r; if (u === 0) rRow = r;
-    const m = step(0, 0.14, v) * step(1, 0.84, v) * step(1, look.beard === 'goatee' ? 0.92 : 0.72, abs(u * 2 - 1));
+    const m = step(0, 0.10, v) * step(1, 0.86, v) * step(1, look.beard === 'goatee' ? 0.93 : 0.74, abs(u * 2 - 1));
     const px = C[0] + d[0] * r, py = C[1] + d[1] * r, pz = C[2] + d[2] * r;
     const lip = pz > 0.18 ? H.mouthy(abs(px), py, 0.034) : 0;
-    const rr = r + (L * (0.65 + 0.35 * step(0.2, 0.7, v)) * (1 - lip) + 0.0030 * sin(w * 54 + e * 11) + 0.0018 * sin(w * 95 - e * 17)) * m - 0.004 * (1 - m) - 0.010 * lip;
+    const rr = r + (L * (0.7 + 0.3 * step(0.2, 0.7, v)) + 0.0016 * sin(w * 42 + e * 9)) * (1 - lip) * m - 0.004 * (1 - m) - 0.010 * lip;
     return [C[0] + d[0] * rr, C[1] + d[1] * rr, C[2] + d[2] * rr];
-  }, [9, 22, 46][q], [3, 8, 20][q], { color: (u, v) => dark(hairc, 0.74 + 0.24 * ((sin(u * 190 + v * 19) + 1) / 2) + 0.08 * sin(u * 77 - v * 29)), surf: [0.80, 0.22, 2.35], weight: W, flip: true });
+  }, [9, 24, 68][q], [3, 9, 28][q], { color: (u, v) => dark(hairc, 0.76 + 0.24 * ((sin(u * 140 + v * 17) + 1) / 2)), surf: [0.86, 0.14, 0], weight: W, flip: true });
   return outward(s, [0, -0.1, 0.03]);
 }
 
