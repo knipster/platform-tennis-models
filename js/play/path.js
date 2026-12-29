@@ -10,9 +10,26 @@ export function stepBall(p, v, h) {  // midpoint rule with drag along the path
   const x = v[0], y = v[1], z = v[2], s = Math.sqrt(x * x + y * y + z * z) * DRAG, k = h / 2, X = x - s * x * k, Y = y + (-G - s * y) * k, Z = z - s * z * k, S = Math.sqrt(X * X + Y * Y + Z * Z) * DRAG;
   p[0] += X * h; p[1] += Y * h; p[2] += Z * h; v[0] = x - S * X * h; v[1] = y + (-G - S * Y) * h; v[2] = z - S * Z * h;
 }
-export function flight(p0, v0, T, keep = true) { const n = Math.max(1, Math.ceil(T / H)), h = T / n, p = [...p0], v = [...v0], out = keep ? [[...p]] : null; for (let i = 0; i < n; i++) { stepBall(p, v, h); if (keep) out.push([...p]); } return { h, pts: out, end: p, vEnd: v }; }
+const _fp = [0, 0, 0], _fv = [0, 0, 0];
+export function flight(p0, v0, T, keep = true) {
+  const n = Math.max(1, Math.ceil(T / H)), h = T / n;
+  const p = keep ? [p0[0], p0[1], p0[2]] : (_fp[0] = p0[0], _fp[1] = p0[1], _fp[2] = p0[2], _fp);
+  const v = keep ? [v0[0], v0[1], v0[2]] : (_fv[0] = v0[0], _fv[1] = v0[1], _fv[2] = v0[2], _fv);
+  const out = keep ? new Array(n + 1) : null;
+  if (keep) out[0] = [p[0], p[1], p[2]];
+  for (let i = 0; i < n; i++) { stepBall(p, v, h); if (keep) out[i + 1] = [p[0], p[1], p[2]]; }
+  return { h, pts: out, end: p, vEnd: v };
+}
 // launch velocity that carries the ball from p0 to p1 in exactly T seconds
-export function aim(p0, p1, T) { const v = [0, 1, 2].map(i => (p1[i] - p0[i]) / T + (i === 1 ? G * T / 2 : 0)); for (let k = 0; k < 14; k++) { const e = flight(p0, v, T, false).end; for (let i = 0; i < 3; i++) v[i] += (p1[i] - e[i]) / T; } return v; }
+export function aim(p0, p1, T) {
+  const v = [(p1[0] - p0[0]) / T, (p1[1] - p0[1]) / T + G * T / 2, (p1[2] - p0[2]) / T], invT = 1 / T;
+  for (let k = 0; k < 14; k++) {
+    const e = flight(p0, v, T, false).end, ex = p1[0] - e[0], ey = p1[1] - e[1], ez = p1[2] - e[2];
+    v[0] += ex * invT; v[1] += ey * invT; v[2] += ez * invT;
+    if (ex * ex + ey * ey + ez * ez < 1e-8) break;
+  }
+  return v;
+}
 
 // The whole path from a list of timed events, each { t, type, at }.
 // Between two events the ball flies freely, so times and places are all that has to be known.
