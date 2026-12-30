@@ -2,7 +2,7 @@
 // where the body is, which way it faces, where each foot stands, and the angle of every joint in both arms.
 // Everything is worked out once, so the point can be scrubbed, slowed down or run backwards.
 import { BallPath, G } from './path.js';
-import { swingOf } from './strokes.js';
+import { swingOf, drawnFrom } from './strokes.js';
 import { REACH, F, D as RAD, place, shoulders, toBody, turnIn, toWorld, heading, between, learn, wish, along, poses, follow, tidy, within, nearArm, clear } from './arm.js';
 export const FPS = 60;
 // one pose: pelvis xyz, hip turn, shoulder turn, lean x z, left foot x y z turn pitch, right foot x y z turn pitch,
@@ -57,7 +57,9 @@ export function* baking(point, only = null, as = null) {
     const mine = [...hits.filter(e => e.by === pl.id), ...(point.gestures || []).filter(g => g.by.includes(pl.id)).map(g => ({ ...g, stroke: g.type }))].map(e => {
       const d = swingOf(e.stroke, e.at[1], pl.swings), g = e.type === 'hit' ? ball.around(e.t) : null; let phi = F0;
       if (g) phi = F0 + clamp(wrap(Math.atan2(g.out[0], g.out[2]) - F0), -0.6, 0.6); else phi = Math.atan2(e.at[0] - X[Math.round(e.t * FPS)], e.at[2] - Z[Math.round(e.t * FPS)]); if (d.away) phi += Math.PI; // hit with the back to the net
-      const keys = d.keys(e.at[1]); const n = g ? faceFor(d, g.out, g.into) : null; return { t: e.t, d, phi, keys, at: e.at, n, a: keys[0].t, b: keys.at(-1).t, hit: !!g, oa: keys.filter(q => q.free) };
+      // how much closer in the ball is than the swing is drawn for, toward the side it is hit on, in feet
+      const u = clamp(e.t * FPS, 0, N - 1.001), i = Math.floor(u), f = u - i, x = e.at[0] - X[i] - (X[i + 1] - X[i]) * f, z = e.at[2] - Z[i] - (Z[i + 1] - Z[i]) * f, drawn = d.stand ? drawnFrom(d, e.at[1])[0] : 0, close = Math.abs(drawn) - (z * Math.sin(phi) - x * Math.cos(phi)) * m * Math.sign(drawn);
+      const keys = d.keys(e.at[1], close); const n = g ? faceFor(d, g.out, g.into) : null; return { t: e.t, d, phi, keys, at: e.at, n, a: keys[0].t, b: keys.at(-1).t, hit: !!g, oa: keys.filter(q => q.free) };
     });
     // how far into swing k the player is: 0 before and after, 1 through it. Two swings close together run into each other
     const into = (k, t) => { const u = t - k.t; return sm((u - k.a + 0.35) / 0.35) * (1 - sm((u - k.b) / 0.45)); }, all = (t) => mine.filter(k => t > k.t + k.a - 0.35 && t < k.t + k.b + 0.45), near = (t) => { const l = all(t); return l.length < 2 ? l[0] : l.reduce((p, k) => Math.abs(k.t - t) < Math.abs(p.t - t) ? k : p); }, next = (t) => hits.find(e => e.t > t);
