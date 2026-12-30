@@ -39,6 +39,7 @@ const TIGHT = {
   'punch-volley': [1.7, 4.6],
   'step-in-volley': [1.7, 4.6],
   'compact-forehand': [1.0, 3.6],
+  'lifted-forehand-lob': [0.8, 4.9],
 };
 // a point with one shot in it. The shots with a flight of their own are in swings/js/setup.js. plain: hit flat and deep like any other instead, as the game's own check of these swings does
 export function oneShot(stroke, h, hand, { height = 5.8, out = 0, reach = 0, swing = null, plain = false } = {}) {
