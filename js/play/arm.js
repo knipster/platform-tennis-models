@@ -122,7 +122,7 @@ const unit = (v) => { const l = hypot(...v) || 1; return v.map(q => q / l); };
 export const along = (yaw, q, side) => { const f = [sin(yaw), cos(yaw)], x = q[0] * side; return [-f[1] * x + f[0] * q[2], q[1], f[0] * x + f[1] * q[2]]; };
 export function wish(T, q, k, root, miss) {
   const L = (v) => along(k.phi, v, T.side), d = L(q.p), g = Math.exp(-((q.t / (q.t < 0 ? 0.24 : 0.2)) ** 2)), hit = q.t === 0;
-  const face = hit ? (k.n ? k.n.map(v => k.d.back ? -v : v) : null) : q.palm && L(q.palm);
+  const face = hit || q.asHit ? (k.n ? k.n.map(v => k.d.back ? -v : v) : null) : q.palm && L(q.palm);
   return { p: toBody(T, hit ? k.at : d.map((v, j) => v + (j === 1 ? 0 : root[j]) + miss[j] * g)), a: turnIn(T, unit(L(q.a))), f: face && turnIn(T, unit(face)), u: q.elbow && unit(q.elbow), wp: hit ? 14 : 2.2, wa: hit ? 0.9 : 1.1, wf: hit ? (k.d.open === undefined ? 3.5 : 7) : 0.7 };
 }
 // Turns a stroke's keys into arms. goal(key) is the wish above. The arm at contact is found first and the rest follow outward from it, each
