@@ -1,4 +1,4 @@
-// Writes the two points that show the shots for certain moments, by playing the ball forward with its spin: site/points/soft-hands.js and site/points/between-the-legs.js.
+// Writes the four points that show the shots for certain moments, by playing the ball forward with its spin: soft-hands, between-the-legs, corner-to-corner and short-and-deep, in site/points/.
 // node tools/compose-shots.mjs [-n: only say what would happen]
 import fs from 'node:fs'; import { BallPath, flight, stepBall, aim, R, COURT } from '../site/js/play/path.js'; import { fly, send, lofted, netTop } from '../swings/js/spin.js'; import { standFor, swingOf } from '../site/js/play/strokes.js';
 const r3 = (v) => Math.round(v * 1000) / 1000, P3 = (p) => p.map(r3), dry = process.argv.includes('-n');
@@ -65,4 +65,44 @@ const four = (a, b, c, d) => [['A', 'near', 5.6, 'navy1'], ['B', 'near', 6.0, 'n
   q.walk('C', [0, 4.4, -7.6], w(ret, 0.2, 4.4, -7.8), w(lob, 0, 4.0, -9.2), w(over2, 0, 4.2, -9.4), w(tw, 0.2, 3.8, -8.8), w(tw, 1.5, 3.4, -12.8), [over - 0.9, 3.4, -12.8], [over + 0.3, 2.8, -13.4], [over + 3, 2.6, -13.0]);
   q.walk('D', w(serve, 0.1, ...q.spot(serve)), w(ret, 0.7, -4.0, -9.6), w(over1, 0, -4.0, -8.8), w(lob, 0.3, -4.2, -8.8), w(tw, 0.2, -3.6, -9.0), w(tw, 1.7, -2.8, -16.4), [over - 0.9, -2.8, -16.4], [over + 0.2, -3.6, -18.2], [over + 3, -3.2, -17.6]);
   q.done('In by nine inches. They had let it go', [165, 200, -10, -160], ['A', 'B']);
+}
+
+/* ---------- Corner to corner: cutters to the back court, one corner and then the other, until one dies off the two wires */
+{
+  const q = compose({ id: 'corner-to-corner', title: 'Corner to corner', first: 1.3, serve: { by: 'A', t: 2.28, toss: [2.9, 4.3, 21.6], at: [3.1, 7.2, 21.4] }, players: four() });
+  const serve = q.hit('A', 'serve', { to: [-5.4, -10.4], T: 0.57, until: past(21.4), note: 'Serve to the deuce court' });
+  const ret = q.hit('C', 'forehand-lob', { to: [-3.2, 6.7, 7.8], apex: 17, note: 'Lobbed back, but not deep enough' });
+  const c1 = q.hit('B', 'cutter', { to: [6.4, -18.8], T: 0.54, back: 200, kick: 40, until: up(1.75), note: 'The cutter, deep to the back corner' });
+  const l1 = q.hit('D', 'backhand-lob', { to: [3.4, 6.6, 8.6], apex: 18, note: 'It stays low. Dug up before it reaches the wire' });
+  const c2 = q.hit('A', 'cutter', { to: [-6.6, -18.8], T: 0.54, back: 210, until: up(1.75), note: 'And a cutter to the other corner' });
+  const l2 = q.hit('C', 'forehand-lob', { to: [-2.8, 6.8, 9.2], apex: 19, note: 'There in time, and up again' });
+  const c3 = q.hit('B', 'cutter', { to: [0.4, -19.6], T: 0.58, back: 220, until: up(1.7), note: 'This one deep down the middle' });
+  const l3 = q.hit('C', 'backhand-lob', { to: [3.0, 6.7, 7.6], apex: 15, note: 'Up from the middle, and a little short' });
+  const c4 = q.hit('A', 'cutter', { to: [8.7, -18.6], T: 0.50, back: 220, kick: 110, note: 'Back to the first corner' }), over = q.over();
+  const w = (h, dt, x, z) => [h.t + dt, x, z];
+  q.walk('A', [0, 2.5, 22.9], w(ret, 0.75, 3.6, 10.2), w(c1, 0, 3.6, 9.0), w(l1, 0.2, 3.4, 9.0), w(l2, 0, 3.6, 9.2), w(c3, 0.1, 3.8, 8.8), w(l3, 0.2, 3.4, 8.8), [over + 0.5, 2.4, 9.4], [over + 1.4, 1.1, 9.4], [over + 3, 1.1, 9.4]);
+  q.walk('B', [0, -4.4, 7.8], w(ret, 0.1, -4.2, 8.0), w(l1, 0, -3.8, 8.4), w(c2, 0.1, -3.8, 8.6), w(l2, 0.2, -3.8, 8.8), w(l3, 0, -3.8, 8.6), w(c4, 0.1, -3.6, 8.6), [over + 0.5, -2.6, 9.2], [over + 1.4, -1.3, 9.4], [over + 3, -1.3, 9.4]);
+  q.walk('C', [0, -6.2, -23.2], w(serve, 0, -6.2, -23.2), w(c1, 0, -4.6, -22.8), w(l1, 0.6, -3.6, -22.6), w(c2, 0, -4.6, -22.4), w(l2, 1.4, -2.6, -22.8), w(c3, 0, -2.4, -22.8), w(c4, 0, -2.0, -22.4), [over + 0.3, -1.6, -22.0], [over + 3, -1.8, -21.6]);
+  q.walk('D', [0, 5.2, -22.8], w(c1, 0, 5.4, -22.6), w(l1, 1.5, 5.0, -22.6), w(c2, 0, 5.0, -22.4), w(c3, 0, 4.6, -22.6), w(l3, 0.2, 4.4, -22.4), w(c4, 0.12, 4.6, -22.2), w(c4, 0.95, 9.0, -24.2), [over + 0.3, 9.4, -24.0], [over + 3, 8.8, -23.4]);
+  q.done('Off the side, off the back and dead. The fourth cutter takes it', [215, 120, 20, -20], ['A', 'B']);
+}
+
+/* ---------- Short and deep: a cutter off the side screen, one behind them to the back court, and a short one to the side they left */
+{
+  const q = compose({ id: 'short-and-deep', title: 'Short and deep', first: 1.3, serve: { by: 'D', t: 2.28, toss: [-2.9, 4.3, -21.6], at: [-3.1, 7.2, -21.4] }, players: four() });
+  const serve = q.hit('D', 'serve', { to: [5.4, 10.2], T: 0.58, until: past(21.4), note: 'Serve to the deuce court' });
+  const ret = q.hit('A', 'forehand', { to: [3.0, 4.0, -8.4], T: 0.70, note: 'Driven back at the net' });
+  const vol = q.hit('C', 'backhand-volley', { to: [6.0, 20.0], T: 0.95, until: off(1, 1.6), note: 'Volley, deep to the corner' });
+  const l1 = q.hit('A', 'forehand-lob', { to: [-3.0, 6.6, -5.2], apex: 18, note: 'Off the back screen, and short' });
+  const c1 = q.hit('D', 'cutter', { to: [-6.2, 4.6], T: 0.38, back: 230, kick: -90, until: up(1.7), note: 'The short cutter, away to the side' });
+  const l2 = q.hit('B', 'backhand-lob', { to: [3.6, 6.8, -8.6], apex: 16, note: 'Reached just before the wire, and lifted' });
+  const c2 = q.hit('C', 'cutter', { to: [-6.4, 19.0], T: 0.56, back: 210, until: up(1.75), note: 'Now the deep one, behind them to the back court' });
+  const l3 = q.hit('A', 'backhand-lob', { to: [2.6, 6.6, -5.0], apex: 16, note: 'Covered by the partner, but it sits up short' });
+  const c3 = q.hit('C', 'cutter', { to: [7.2, 4.4], T: 0.36, back: 230, kick: 110, note: 'And short again, to the side they left' }), over = q.over();
+  const w = (h, dt, x, z) => [h.t + dt, x, z];
+  q.walk('A', [0, 6.2, 23.2], w(serve, 0, 6.2, 23.2), w(ret, 0.9, 5.2, 23.0), w(vol, 0, 5.2, 23.0), w(l1, 1.3, 3.4, 22.2), w(c1, 0, 3.0, 22.0), w(l2, 0, 0.2, 21.8), w(c2, 0, -2.4, 22.2), w(l3, 1.5, -4.4, 21.6), w(c3, 0.1, -4.0, 21.2), [over + 0.2, -0.6, 17.6], [over + 3, -0.4, 17.2]);
+  q.walk('B', [0, -4.8, 22.8], w(ret, 0, -4.8, 22.8), w(vol, 0, -4.4, 22.6), w(l1, 0.2, -4.6, 21.6), w(c1, 0, -5.2, 17.6), w(c2, 0, -8.0, 11.6), w(c2, 0.6, -6.6, 13.4), w(l3, 0.3, -4.6, 14.6), w(c3, 0.15, -2.8, 15.4), w(c3, 1.05, 4.0, 10.2), [over + 0.35, 5.0, 9.6], [over + 3, 4.6, 10.0]);
+  q.walk('C', [0, 4.4, -7.8], w(ret, 0, 4.2, -8.0), w(l1, 0, 4.0, -8.2), w(c1, 0.1, 4.0, -8.4), w(l2, 0.2, 4.2, -8.6), w(l3, 0.1, 4.0, -8.6), [over + 0.4, 2.8, -8.8], [over + 1.4, 1.3, -9.2], [over + 3, 1.3, -9.2]);
+  q.walk('D', w(serve, 0.1, ...q.spot(serve)), w(ret, 0.75, -3.8, -10.0), w(vol, 0.4, -3.8, -8.8), w(l1, 0.2, -3.6, -8.8), w(c1, 1.1, -3.8, -8.2), w(c2, 0, -3.8, -8.4), w(l3, 0, -3.8, -8.4), w(c3, 0, -3.4, -8.2), [over + 0.4, -2.6, -8.6], [over + 1.4, -1.1, -9.2], [over + 3, -1.1, -9.2]);
+  q.done('Off the side screen and down before anybody is there', [150, 200, -20, -165], ['C', 'D']);
 }

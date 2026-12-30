@@ -1,0 +1,30 @@
+// Written by tools/compose-shots.mjs. Everything after "export default" is plain JSON in the format of docs/POINT_FORMAT.md
+export default {"format":"platform-tennis-point","version":1,
+"title":"Corner to corner",
+"source":"Composed for this project from ball physics with spin, not taken from a real match","units":{"length":"ft","time":"s"},"length":17.642,
+"players":[
+  {"id":"A","end":"near","hand":"right","height":5.6,"kit":"navy1","rest":215,"track":[[0,2.5,22.9],[1.68,2.85,22.864],[2.42,2.85,22.864],[3.876,3.6,10.2],[4.863,3.6,9],[6.047,3.4,9],[7.658,2.631,9.767],[7.828,2.631,9.767],[8.655,3.6,9.2],[10.655,3.8,8.8],[11.788,3.4,8.8],[13.179,1.756,8.167],[13.349,1.756,8.167],[14.942,2.4,9.4],[15.842,1.1,9.4],[17.442,1.1,9.4]]},
+  {"id":"B","end":"near","hand":"right","height":6,"kit":"navy2","rest":120,"track":[[0,-4.4,7.8],[3.226,-4.2,8],[4.833,-4.498,8.228],[5.003,-4.498,8.228],[5.847,-3.8,8.4],[7.788,-3.8,8.6],[8.855,-3.8,8.8],[10.525,-3.976,9.897],[10.695,-3.976,9.897],[11.588,-3.8,8.6],[13.309,-3.6,8.6],[14.942,-2.6,9.2],[15.842,-1.3,9.4],[17.442,-1.3,9.4]]},
+  {"id":"C","end":"far","hand":"right","height":6.1,"kit":"red1","rest":20,"track":[[0,-6.2,-23.2],[2.28,-6.2,-23.2],[3.096,-6.735,-22.641],[3.266,-6.735,-22.641],[4.863,-4.6,-22.8],[6.447,-3.6,-22.6],[7.688,-4.6,-22.4],[8.625,-9.219,-27.781],[8.795,-9.219,-27.781],[10.055,-2.6,-22.8],[10.555,-2.4,-22.8],[11.558,-0.044,-27.983],[11.728,-0.044,-27.983],[13.209,-2,-22.4],[14.742,-1.6,-22],[17.442,-1.8,-21.6]]},
+  {"id":"D","end":"far","hand":"right","height":5.6,"kit":"red2","rest":-20,"track":[[0,5.2,-22.8],[4.863,5.4,-22.6],[5.817,9.75,-27.682],[5.987,9.75,-27.682],[7.347,5,-22.6],[7.688,5,-22.4],[10.555,4.6,-22.6],[11.788,4.4,-22.4],[13.329,4.6,-22.2],[14.159,9,-24.2],[14.742,9.4,-24],[17.442,8.8,-23.4]]}],
+"ball":[
+  {"t":1.3,"type":"toss","by":"A","at":[2.9,4.3,21.6]},
+  {"t":2.28,"type":"hit","by":"A","stroke":"serve","at":[3.1,7.2,21.4],"note":"Serve to the deuce court"},
+  {"t":2.851,"type":"bounce","at":[-5.411,0.104,-10.443]},
+  {"t":3.126,"type":"hit","by":"C","stroke":"forehand-lob","at":[-8.352,2.794,-21.442],"note":"Lobbed back, but not deep enough"},
+  {"t":4.863,"type":"hit","by":"B","stroke":"cutter","at":[-3.192,6.622,7.848],"note":"The cutter, deep to the back corner"},
+  {"t":5.405,"type":"bounce","at":[6.427,0.104,-18.877]},
+  {"t":5.847,"type":"hit","by":"D","stroke":"backhand-lob","at":[11.315,1.743,-26.665],"note":"It stays low. Dug up before it reaches the wire"},
+  {"t":7.688,"type":"hit","by":"A","stroke":"cutter","at":[3.391,6.541,8.639],"note":"And a cutter to the other corner"},
+  {"t":8.23,"type":"bounce","at":[-6.629,0.104,-18.879]},
+  {"t":8.655,"type":"hit","by":"C","stroke":"forehand-lob","at":[-10.779,1.74,-26.51],"note":"There in time, and up again"},
+  {"t":10.555,"type":"hit","by":"B","stroke":"cutter","at":[-2.795,6.763,9.223],"note":"This one deep down the middle"},
+  {"t":11.138,"type":"bounce","at":[0.417,0.104,-19.755]},
+  {"t":11.588,"type":"hit","by":"C","stroke":"backhand-lob","at":[1.728,1.699,-27.397],"note":"Up from the middle, and a little short"},
+  {"t":13.209,"type":"hit","by":"A","stroke":"cutter","at":[3.001,6.678,7.619],"note":"Back to the first corner"},
+  {"t":13.709,"type":"bounce","at":[8.7,0.104,-18.6]},
+  {"t":14.297,"type":"screen","at":[14.896,1.025,-29.396]},
+  {"t":14.338,"type":"screen","at":[14.631,0.823,-29.896]},
+  {"t":14.442,"type":"dead","at":[14.143,0.104,-29.048],"note":"Off the side, off the back and dead. The fourth cutter takes it"}],
+"gestures":[
+  {"t":16.192,"type":"tap","by":["A","B"],"at":[-0.1,4.6,9.4]}]};

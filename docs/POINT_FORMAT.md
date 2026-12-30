@@ -73,4 +73,4 @@ Put the file in `site/points/` and list it in `site/points/list.js`. The page of
 
 `node tools/pointcheck.mjs points/two-wires.js` tests the serve against the APTA rules, then that every shot clears the net and lands in, that no planted foot slides and that every paddle reaches its ball. Real points can fail the landing checks for good reasons, such as a shot that went out.
 
-`tools/compose-shots.mjs` wrote `soft-hands.js` and `between-the-legs.js`, with spin. `tools/compose.mjs` wrote the example. It plays a ball forward through bounces off the deck and the wire. How lively the deck and wire are is an estimate there (74% and 62% of the speed kept, straight on), not a measurement.
+`tools/compose-shots.mjs` wrote `soft-hands.js`, `between-the-legs.js`, `corner-to-corner.js` and `short-and-deep.js`, with spin. `tools/compose.mjs` wrote the example. It plays a ball forward through bounces off the deck and the wire. How lively the deck and wire are is an estimate there (74% and 62% of the speed kept, straight on), not a measurement.

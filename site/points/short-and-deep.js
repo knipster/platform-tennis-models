@@ -1,0 +1,30 @@
+// Written by tools/compose-shots.mjs. Everything after "export default" is plain JSON in the format of docs/POINT_FORMAT.md
+export default {"format":"platform-tennis-point","version":1,
+"title":"Short and deep",
+"source":"Composed for this project from ball physics with spin, not taken from a real match","units":{"length":"ft","time":"s"},"length":17.126,
+"players":[
+  {"id":"A","end":"near","hand":"right","height":5.6,"kit":"navy1","rest":150,"track":[[0,6.2,23.2],[2.28,6.2,23.2],[3.117,6.649,22.869],[3.287,6.649,22.869],[3.847,5.2,23],[4.047,5.2,23],[5.458,6.063,28.275],[5.628,6.063,28.275],[6.788,3.4,22.2],[7.334,3,22],[8.326,0.2,21.8],[10.022,-2.4,22.2],[10.996,-9.245,27.966],[11.166,-9.245,27.966],[12.526,-4.4,21.6],[12.826,-4,21.2],[14.126,-0.6,17.6],[16.926,-0.4,17.2]]},
+  {"id":"B","end":"near","hand":"right","height":6,"kit":"navy2","rest":200,"track":[[0,-4.8,22.8],[3.147,-4.8,22.8],[3.847,-4.4,22.6],[5.688,-4.6,21.6],[7.334,-5.2,17.6],[8.296,-10.3,8.957],[8.466,-10.3,8.957],[10.022,-8,11.6],[10.622,-6.6,13.4],[11.326,-4.6,14.6],[12.876,-2.8,15.4],[13.776,4,10.2],[14.276,5,9.6],[16.926,4.6,10]]},
+  {"id":"C","end":"far","hand":"right","height":6.1,"kit":"red1","rest":-20,"track":[[0,4.4,-7.8],[3.147,4.2,-8],[3.817,1.4,-9.739],[3.987,1.4,-9.739],[5.488,4,-8.2],[7.434,4,-8.4],[8.526,4.2,-8.6],[9.992,4.929,-9.001],[10.162,4.929,-9.001],[11.126,4,-8.6],[12.696,3.249,-6.226],[12.866,3.249,-6.226],[14.326,2.8,-8.8],[15.326,1.3,-9.2],[16.926,1.3,-9.2]]},
+  {"id":"D","end":"far","hand":"right","height":5.6,"kit":"red2","rest":-165,"track":[[1.68,-2.852,-22.865],[2.38,-2.852,-22.865],[2.42,-2.852,-22.865],[3.897,-3.8,-10],[4.247,-3.8,-8.8],[5.688,-3.6,-8.8],[7.304,-1.717,-5.651],[7.474,-1.717,-5.651],[8.434,-3.8,-8.2],[10.022,-3.8,-8.4],[11.026,-3.8,-8.4],[12.726,-3.4,-8.2],[14.326,-2.6,-8.6],[15.326,-1.1,-9.2],[16.926,-1.1,-9.2]]}],
+"ball":[
+  {"t":1.3,"type":"toss","by":"D","at":[-2.9,4.3,-21.6]},
+  {"t":2.28,"type":"hit","by":"D","stroke":"serve","at":[-3.1,7.2,-21.4],"note":"Serve to the deuce court"},
+  {"t":2.863,"type":"bounce","at":[5.445,0.104,10.367]},
+  {"t":3.147,"type":"hit","by":"A","stroke":"forehand","at":[8.42,2.842,21.429],"note":"Driven back at the net"},
+  {"t":3.847,"type":"hit","by":"C","stroke":"backhand-volley","at":[3,4,-8.4],"note":"Volley, deep to the corner"},
+  {"t":4.797,"type":"bounce","at":[6,0.104,20]},
+  {"t":5.255,"type":"screen","at":[7.049,2.789,29.896]},
+  {"t":5.488,"type":"hit","by":"A","stroke":"forehand-lob","at":[7.494,1.6,26.86],"note":"Off the back screen, and short"},
+  {"t":7.334,"type":"hit","by":"D","stroke":"cutter","at":[-3.01,6.55,-5.23],"note":"The short cutter, away to the side"},
+  {"t":7.717,"type":"bounce","at":[-6.227,0.104,4.685]},
+  {"t":8.326,"type":"hit","by":"B","stroke":"backhand-lob","at":[-11.377,1.69,7.432],"note":"Reached just before the wire, and lifted"},
+  {"t":10.022,"type":"hit","by":"C","stroke":"cutter","at":[3.622,6.736,-8.624],"note":"Now the deep one, behind them to the back court"},
+  {"t":10.584,"type":"bounce","at":[-6.442,0.104,19.115]},
+  {"t":11.026,"type":"hit","by":"A","stroke":"backhand-lob","at":[-10.61,1.74,26.693],"note":"Covered by the partner, but it sits up short"},
+  {"t":12.726,"type":"hit","by":"C","stroke":"cutter","at":[2.61,6.565,-5.025],"note":"And short again, to the side they left"},
+  {"t":13.088,"type":"bounce","at":[7.231,0.104,4.464]},
+  {"t":13.747,"type":"screen","at":[14.896,1.465,7.53]},
+  {"t":13.926,"type":"dead","at":[13.634,0.104,8.137],"note":"Off the side screen and down before anybody is there"}],
+"gestures":[
+  {"t":15.676,"type":"tap","by":["C","D"],"at":[0.1,4.6,-9.2]}]};
