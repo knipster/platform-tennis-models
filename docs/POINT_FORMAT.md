@@ -51,7 +51,7 @@ One point of platform tennis as plain JSON: where four players were, and when an
 | `dead` | the point is over | |
 | `air` | in flight when the film starts or ends | only as the first or last event |
 
-- `stroke` is one of `serve`, `overhead`, `forehand`, `forehand-lob`, `forehand-volley`, `backhand`, `backhand-lob`, `backhand-volley`.
+- `stroke` is one of `serve`, `overhead`, `forehand`, `forehand-lob`, `forehand-volley`, `backhand`, `backhand-lob`, `backhand-volley`, `cutter`, `roller`, `forehand-dropshot`, `backhand-dropshot`, `forehand-dink`, `backhand-dink`, `tweener`. Dinks belong to the team at the net. A `tweener` belongs to the players named under `SIGNATURE` in `site/js/play/picks.js`. No tool enforces either yet.
 - `note` (optional) is the line shown under the picture.
 
 **filmed** (optional): `{ "name", "at": [x, y, z], "to": [x, y, z], "fov" }`, the place a point was filmed from. The page adds it to the cameras, so the replay can be held up against the film. For film that cuts between cameras, add `"cuts": [{ "t", "at", "to", "fov" }]`, one for each stretch with the time it starts, and the view changes camera when the film did.

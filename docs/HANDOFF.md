@@ -1,5 +1,15 @@
 # Handoff
 
+## Cutters, roller, dropshots, dinks and tweener (2026-12-30, on the branch `new-swings`)
+
+- Nine new swings in `strokes.js` for seven new strokes: three cutters, a roller, a dropshot and a dink from each side, and a tweener. No point on the courts uses them yet, and the swings that were there before come out the same to the last number.
+- `open` lays the face back at the hit (or closes it, less than nothing) from the way the ball comes off a flat hit. `faceFor()` in `motion.js` reads it.
+- The tweener is the first shot hit with the back to the net: `away`, `spin` (when the player turns), `stance`, `hips` and `bow` are explained above it in `strokes.js`. The player keeps turning the same way after the hit until they face the net again.
+- `SIGNATURE` in `picks.js` says whose shot the tweener is. The test page lets anybody try it. `crew.js` doesn't read it yet, so a point with a tweener needs that first.
+- `swings/js/spin.js` works out the flight of a ball that is turning, with its kick off the deck and the screens. Only the test page and the tools use it. The courts still play the ball events written in a point, so a point with a cutter in it can take its events from there. The spin numbers are chosen to look right, not measured.
+- `swings/js/setup.js` has a table, `SHOTS`, of where on the court each shot is hit and where it lands. `swingtest.mjs` holds the new shots to it: over the net, and down where they are meant to be.
+- `swingtest.mjs` also checks that the paddle and its arm keep out of the legs, for the new swings. The older ones brush the trousers by up to 2.5 inches at the very lowest balls, which was so before and is not fixed here.
+
 ## No pauses once a place shows (2026-12-28)
 
 - A place used to show before the graphics card was ready for it, and then stood still for up to three seconds on a first visit. `View.warm()` now waits for the shaders, draws everything once wherever it stands, waits for the card to finish and only then lets the page show. `nobody()` in `player.js` is a speck that stands in for the players, so that their shaders are ready before the first of them is.

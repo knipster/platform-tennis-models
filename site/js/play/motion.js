@@ -38,7 +38,8 @@ export function keyed(K, t, get, n) {
 
 // which way the face looks as it meets the ball: along the change in the ball's flight, if the hit is flat. Overheads and serves are brushed,
 // so there the ball's own way in counts for half
-export const faceFor = (d, out, into) => norm(out.map((q, k) => q - (into?.[k] ?? 0) * (d.kind === 'over' ? 0.5 : 1)));
+// A shot with an `open` face is set instead: laid back that far from upright, along the way the ball goes over the deck
+export const faceFor = (d, out, into) => d.open !== undefined ? norm([out[0] / (Math.hypot(out[0], out[2]) || 1), d.open, out[2] / (Math.hypot(out[0], out[2]) || 1)]) : norm(out.map((q, k) => q - (into?.[k] ?? 0) * (d.kind === 'over' ? 0.5 : 1)));
 const PATHS = new WeakMap(); // a point's flight, kept so that working out its players one by one does not repeat it
 export function bake(point, only = null, as = null) { const g = baking(point, only, as); let r; while (!(r = g.next()).done); return r.value; }
 // the same, stopping every few milliseconds so a long point can be prepared between frames. only: work out one player, by id. as: { height, swings } of whoever takes that part
@@ -55,16 +56,18 @@ export function* baking(point, only = null, as = null) {
     // this player's swings, each with the frame it is made in
     const mine = [...hits.filter(e => e.by === pl.id), ...(point.gestures || []).filter(g => g.by.includes(pl.id)).map(g => ({ ...g, stroke: g.type }))].map(e => {
       const d = swingOf(e.stroke, e.at[1], pl.swings), g = e.type === 'hit' ? ball.around(e.t) : null; let phi = F0;
-      if (g) phi = F0 + clamp(wrap(Math.atan2(g.out[0], g.out[2]) - F0), -0.6, 0.6); else phi = Math.atan2(e.at[0] - X[Math.round(e.t * FPS)], e.at[2] - Z[Math.round(e.t * FPS)]);
+      if (g) phi = F0 + clamp(wrap(Math.atan2(g.out[0], g.out[2]) - F0), -0.6, 0.6); else phi = Math.atan2(e.at[0] - X[Math.round(e.t * FPS)], e.at[2] - Z[Math.round(e.t * FPS)]); if (d.away) phi += Math.PI; // hit with the back to the net
       const keys = d.keys(e.at[1]); const n = g ? faceFor(d, g.out, g.into) : null; return { t: e.t, d, phi, keys, at: e.at, n, a: keys[0].t, b: keys.at(-1).t, hit: !!g, oa: keys.filter(q => q.free) };
     });
     // how far into swing k the player is: 0 before and after, 1 through it. Two swings close together run into each other
     const into = (k, t) => { const u = t - k.t; return sm((u - k.a + 0.35) / 0.35) * (1 - sm((u - k.b) / 0.45)); }, all = (t) => mine.filter(k => t > k.t + k.a - 0.35 && t < k.t + k.b + 0.45), near = (t) => { const l = all(t); return l.length < 2 ? l[0] : l.reduce((p, k) => Math.abs(k.t - t) < Math.abs(p.t - t) ? k : p); }, next = (t) => hits.find(e => e.t > t);
     const others = hits.filter(e => point.players.find(p => p.id === e.by).end !== pl.end);
     // which way to look and turn — hips initiate uncoil ~60ms ahead of shoulders (X-factor kinetic chain)
-    const face = new Float64Array(N), chest = new Float64Array(N), hip = new Float64Array(N); let f = F0; const first = mine.find(k => k.d.stroke === 'serve');
+    const face = new Float64Array(N), chest = new Float64Array(N), hip = new Float64Array(N); let f = F0, spin = null, from = 0; const first = mine.find(k => k.d.stroke === 'serve');
     for (let i = 0; i < N; i++) {
       const t = i / FPS, b = bx[i], dx = b[0] - X[i], dz = b[2] - Z[i], nx = next(t), my = nx?.by === pl.id, lim = my && !(first && t < first.t) ? 2.7 : 1.05; let want = Math.hypot(dx, dz) > 2.5 ? F0 + clamp(wrap(Math.atan2(dx, dz) - F0), -lim, lim) : f; if (!nx) want = t > ball.end + 0.5 && pl.rest != null ? pl.rest * RAD : want;
+      const spun = mine.find(k => k.d.spin && t > k.t + k.d.spin[0] && t < k.t + k.d.spin[3]); // all the way round, by the free side: first to put the back to the net, then on to face it again
+      if (spun) { if (spun !== spin) { spin = spun; from = wrap(f - F0); } const u = t - spun.t, [a, b, c, d] = spun.d.spin, k = sm((u - a) / (b - a)), aim = spun.phi - Math.PI - F0; f = F0 + from + (aim - from) * k + m * Math.PI * (k + sm((u - c) / (d - c))); } else
       f += wrap(want - f) * (1 - Math.exp(-7 / FPS)); face[i] = f;
       const vx = VX[i], vz = VZ[i], sp = SP[i]; let h = f, c = f;
       if (sp > 1) { const r = wrap(Math.atan2(vx, vz) - f), w = sm((sp - 2) / 8); if (Math.abs(r) < 1.9) h = f + clamp(r, -1.35, 1.35) * w; else h = f + wrap(r - Math.PI) * w * 0.5; c = f + (h - f) * 0.35; }
@@ -79,7 +82,7 @@ export function* baking(point, only = null, as = null) {
     }
     const uw = (a) => { for (let i = 1; i < a.length; i++) a[i] = a[i - 1] + wrap(a[i] - a[i - 1]); return a; }; const H = blur(uw(hip), 2.4), C = blur(uw(chest), 1.4), FC = uw(face);
     // feet: a foot stays where it lands until the body has moved on, then steps to where it will be needed
-    const wide = (i) => { const t = i / FPS, k = near(t), sp = SP[i]; return ((t < 0.2 && !midway) || (!next(t) && t > ball.end + 0.6) ? 0.42 : k ? 0.72 : 0.66 - 0.34 * sm((sp - 3) / 8)) * s; };
+    const wide = (i) => { const t = i / FPS, k = near(t), sp = SP[i]; if (k?.d.stance && t > k.t - 0.50 && t < k.t + 0.40) return k.d.stance * s; return ((t < 0.2 && !midway) || (!next(t) && t > ball.end + 0.6) ? 0.42 : k ? 0.72 : 0.66 - 0.34 * sm((sp - 3) / 8)) * s; };
     const home = (i, e) => { i = clamp(Math.round(i), 0, N - 1); const r = right(H[i]), w = wide(i) * e, z = Z[i] + r[1] * w; return [X[i] + r[0] * w, first && i < first.t * FPS + 4 && Math.abs(Z[i]) > 18 ? Math.sign(z) * Math.max(Math.abs(z), 22.68) : z, H[i] - e * 0.16]; }; // natural athletic toe-out; server's toes stay behind baseline on court
     const mk = (e) => { const [x, z, y] = home(0, e); return { e, x, z, y, h: 0, p: 0, up: null }; }, ft = [mk(-1), mk(1)], feet = new Array(N);
     for (let i = 0; i < N; i++) {
@@ -96,7 +99,7 @@ export function* baking(point, only = null, as = null) {
       if (!next(t) && t > ball.end + 0.4) y = 2.98;
       if (k) {
         const u = t - k.t, w = sm((u - k.a + 0.2) / 0.4) * (1 - sm((u - 0.14) / 0.42)), h = k.at[1];
-        if (k.hit) {
+        if (k.d.hips) y += (k.d.hips - y) * sm((u + 0.42) / 0.30) * (1 - sm((u - 0.12) / 0.40)); else if (k.hit) {
           if (h > 6 || k.d.kind === 'over') {
             // trophy knee bend load around u=-0.34, then upward leg drive through contact
             const load = Math.exp(-(((u + 0.34) / 0.19) ** 2)), drive = sm((u + 0.20) / 0.18) * (1 - sm((u - 0.08) / 0.32));
@@ -116,7 +119,8 @@ export function* baking(point, only = null, as = null) {
     for (let i = 0; i < N; i++) {
       const t = i / FPS, vx = VX[i], vz = VZ[i], i2 = clamp(i + 6, 0, N - 1), i1 = clamp(i - 6, 0, N - 1), ax = (VX[i2] - VX[i1]) * 5, az = (VZ[i2] - VZ[i1]) * 5, sp = SP[i], hp = hop[i] * 0.13, fc = fwd(C[i]);
       // lean: into the run, and athletic balance forward over the balls of the feet when ready
-      const crouch = clamp((3.04 - py[i]) / 0.36, 0, 2.2), leanX = fc[0] * (0.08 + 0.18 * crouch) + clamp(ax * 0.011 + vx * 0.012, -0.4, 0.4), leanZ = fc[1] * (0.08 + 0.18 * crouch) + clamp(az * 0.011 + vz * 0.012, -0.4, 0.4);
+      let bow = 0; for (const k of mine) if (k.d.bow) { const u = t - k.t; bow += k.d.bow * sm((u + 0.40) / 0.30) * (1 - sm((u - 0.10) / 0.45)); }
+      const crouch = clamp((3.04 - py[i]) / 0.36, 0, 2.2), leanX = fc[0] * (0.08 + 0.18 * crouch + bow) + clamp(ax * 0.011 + vx * 0.012, -0.4, 0.4), leanZ = fc[1] * (0.08 + 0.18 * crouch + bow) + clamp(az * 0.011 + vz * 0.012, -0.4, 0.4);
       const back = -0.14 * crouch, fh = fwd(H[i]), bob = sp > 5 ? Math.abs(Math.sin(i * 0.17)) * 0.05 : Math.sin(i * 0.05 + pl.id.charCodeAt(0)) * 0.012; let tip = 0; for (const k of all(t)) tip += (keyed(k.keys, t - k.t, q => [q.tip], 1)[0] * RAD - tip) * into(k, t);
       put(i, I.pel, X[i] + fh[0] * back, py[i] * s + hp * 0.8 + bob, Z[i] + fh[1] * back); put(i, I.hip, H[i]); put(i, I.chest, C[i]); put(i, I.lean, leanX, leanZ); put(i, I.side, m, tip);
       const fL = feet[i][0], fR = feet[i][1];
@@ -153,7 +157,7 @@ export function* baking(point, only = null, as = null) {
       let O3 = null, wO = 0; if (sp > 7 || rest > 0) { O3 = W(c, mix([-0.90, 3.35 * s, 0.55 - pump[i] * 0.6], [-0.78, 2.45 * s, 0.25 + pump[i] * 0.2], rest)); wO = Math.max(sm((sp - 7) / 4), rest); }
       const act = all(t);
       for (const k of act) {
-        const u = t - k.t, w = into(k, t), oa = k.oa; if (oa.length) { const lo = oa[0].t, r = W(k.phi, keyed(oa, u, g => g.free, 3)), y = w * (lo > k.a ? sm((u - lo + 0.16) / 0.16) : 1); O3 = O3 ? mix(O3, r, y) : r; wO += (1 - wO) * y; } if (oa.length && oa[0].t > k.a) wO *= 1 - w * (1 - sm((u - oa[0].t + 0.16) / 0.16));
+        const u = t - k.t, w = into(k, t), oa = k.oa; if (oa.length) { const lo = oa[0].t, r = W(k.phi, keyed(oa, u, g => g.free, 3).map(v => k.d.hips ? v * s : v)), y = w * (lo > k.a ? sm((u - lo + 0.16) / 0.16) : 1); O3 = O3 ? mix(O3, r, y) : r; wO += (1 - wO) * y; } if (oa.length && oa[0].t > k.a) wO *= 1 - w * (1 - sm((u - oa[0].t + 0.16) / 0.16));
       }
       place(read(i, I.arm, q), s, O); const P = toWorld(T, O, F.P), A = heading(T, O, F.a), N3 = heading(T, O, F.f); let palm = [-0.75, -0.35, -0.1], wn = 0.35;
       // the server's free hand carries the ball up on open fingers and lets it go
@@ -165,7 +169,7 @@ export function* baking(point, only = null, as = null) {
       if (i % 2 === 0) follow(qf, s, [hp[0] + (grip[0] - hp[0]) * two, hp[1] + (grip[1] - hp[1]) * two, hp[2] + (grip[2] - hp[2]) * two], [np[0] + (-nb[0] - np[0]) * two, np[1] + (-nb[1] - np[1]) * two, np[2] + (-nb[2] - np[2]) * two], (wn * wO + 0.9 * hold) * (1 - 0.45 * two), { first: i === 0, near: nearArm(T, O, two > 0.5), axis: two > 0 ? [[F.a, ...turnIn(T, A, -1), 1.2 * two], [F.up, 0.62, -0.70, 0.35, 0.7 * two]] : null }); // every other frame will do: it is smoothed below
       put(i, I.both, two); put(i, I.pad, P[0], P[1], P[2]); put(i, I.ax, A[0], A[1], A[2]); put(i, I.face, N3[0], N3[1], N3[2]); put(i, I.free, ...qf);
       // eyes on the ball
-      const b = bx[i], live = !!next(t) || t < ball.end + 0.4, eye = [X[i], (py[i] + 2.15) * s, Z[i]], dx = b[0] - eye[0], dz = b[2] - eye[2], far = Math.hypot(dx, dz), hy = (live ? clamp(wrap((far > 1.2 ? Math.atan2(dx, dz) : c) - c), -1.25, 1.25) : 0), up = live ? clamp(Math.atan2(b[1] - eye[1], Math.max(far, 1.5)), -0.75, 1.0) : 0, hpit = up > 0 ? up * sm((up - 0.12) / 0.55) : up; /* the head stays level, looking ahead, and the eyes do the rest, until the ball is well up */ put(i, I.headY, c + hy); put(i, I.headP, hpit);
+      const b = bx[i], live = !!next(t) || t < ball.end + 0.4, eye = [X[i], (py[i] + 2.15) * s, Z[i]], dx = b[0] - eye[0], dz = b[2] - eye[2], far = Math.hypot(dx, dz), low = act.find(k => k.d.bow), under = low ? sm((t - low.t + 0.5) / 0.3) * (1 - sm((t - low.t - 0.02) / 0.2)) : 0, look = wrap((far > 1.2 ? Math.atan2(dx, dz) : c) - c), hy = live ? clamp(low?.d.spin && t > low.t && look * m < -0.2 ? 1.25 * m : look * (1 - under), -1.25, 1.25) : 0 /* up from a ball between the legs the head comes round the way the body turns */, up = live ? clamp(Math.atan2(b[1] - eye[1], Math.max(far, 1.5)), -0.75, 1.0) * (1 - under) - 1.15 * under : 0, hpit = up > 0 ? up * sm((up - 0.12) / 0.55) : up; /* the head stays level, looking ahead, and the eyes do the rest, until the ball is well up */ put(i, I.headY, c + hy); put(i, I.headP, hpit);
     }
     // the free arm is only ever reaching after something, so smooth its joints; then see where the hand came to
     yield; soften(I.free, 3.2);
