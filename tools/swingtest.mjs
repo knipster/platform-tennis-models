@@ -34,6 +34,11 @@ export function look(pose, before, s, dt = 1 / FPS, low = false) {
   return { out, rate, places };
 }
 export const HEIGHTS = { serve: [6.9, 7.5], overhead: [5.2, 8.4], forehand: [1.0, 6.0], backhand: [1.0, 6.4], 'forehand-lob': [0.8, 6.2], 'backhand-lob': [0.8, 6.4], 'forehand-volley': [1.7, 6.2], 'backhand-volley': [1.7, 6.2] };
+// Swings with a shape of their own for a low ball that is not where they are drawn for, and the heights it covers
+const TIGHT = {
+  'punch-volley': [1.7, 4.6],
+  'step-in-volley': [1.7, 4.6],
+};
 // a point with one shot in it. The shots with a flight of their own are in swings/js/setup.js. plain: hit flat and deep like any other instead, as the game's own check of these swings does
 export function oneShot(stroke, h, hand, { height = 5.8, out = 0, reach = 0, swing = null, plain = false } = {}) {
   if (SPECIAL(swing) && !plain) return shotPoint(swing, h, hand, height, { out, reach }).point;
@@ -65,6 +70,10 @@ if (process.argv[1]?.endsWith('swingtest.mjs')) {
   // a low one close in once put the elbow through the ribs, and only the game's check saw it
   { let m = 0; const was = bad, far = [{ reach: 0.7 }, { reach: -0.7 }], sizes = [{}, { height: 5.4 }, { height: 6.3 }]; for (const id of ids.filter(q => SPECIAL(q) && /cutter|dropshot|dink/.test(SWINGS[q].stroke))) for (const hand of ['right', 'left']) for (let i = 0; i <= 8; i++) for (const o of /dropshot|dink/.test(SWINGS[id].stroke) ? sizes.flatMap(z => [z, { out: 7, ...z }, { out: -7, ...z }, ...far.map(r => ({ ...r, ...z }))]) : i % 4 ? [{}] : [{}, { out: 7 }, { out: -7 }, ...sizes.slice(1), ...far]) { const [lo, hi] = over(id), h = lo + (hi - lo) * i / 8; m++; check(`${id}, plain ball, ${hand}, met at ${h.toFixed(1)} ft ${Object.entries(o).map(([k, v]) => `${k} ${v}`).join()}`, watch(oneShot(SWINGS[id].stroke, h, hand, { ...o, plain: true, swing: id }), 'A')); }
     if (m) console.log(bad > was ? `${bad - was} of ${m} swings off a plain ball to fix` : `ok   ${m} swings off a plain ball, as in the game's check`); }
+  // Low and close, on every build and wherever the ball goes: nowhere is there less room for the arm. A backhand low and further out as well, where the two arms once ran into each other
+  { let m = 0; const was = bad; for (const id of ids.filter(q => TIGHT[q])) for (const hand of ['right', 'left']) for (const plain of SPECIAL(id) ? [false, true] : [false]) for (let i = 0; i <= 5; i++) if (hand === 'right' || i % 2) for (const reach of SWINGS[id].back ? [0.35, 0.7, -0.35, -0.7] : [0.35, 0.7]) for (const height of [5.4, 5.8, 6.3]) for (const out of [0, 7, -7]) {
+    const [lo, hi] = TIGHT[id], h = lo + (hi - lo) * i / 5, near = reach * (SWINGS[id].back ? -1 : 1); m++; check(`${id}, ${plain ? 'plain ball, ' : ''}${hand}, low at ${h.toFixed(1)} ft and ${Math.abs(near)} ft ${near > 0 ? 'closer in' : 'further out'}, height ${height}, out ${out}`, watch(oneShot(SWINGS[id].stroke, h, hand, { height, out, reach, plain, swing: id }), 'A')); }
+    if (m) console.log(bad > was ? `${bad - was} of ${m} swings at a low ball, close in, to fix` : `ok   ${m} swings at a low ball, close in`); }
   // the shots with a flight of their own clear the net and come down where they are meant to
   for (const id of ids.filter(SPECIAL)) for (const hand of ['right', 'left']) for (const h of over(id)) { const q = shotPoint(id, h, hand), z = -q.lands.at[2], [a, b] = shotOf(id).lands; if (q.lands.type !== 'bounce' || z < a || z > b || Math.abs(q.lands.at[0]) > 10 || !(q.net > 0.1)) { bad++; console.log('FAIL', `${id}, ${hand}, met at ${h} ft: ${q.lands.type} ${z.toFixed(1)} ft past the net, ${q.lands.at[0].toFixed(1)} across, ${q.net.toFixed(2)} ft over it`); } }
   // a left-hander is the same player in a mirror
