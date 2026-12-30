@@ -76,14 +76,15 @@ export function* baking(point, only = null, as = null) {
         const turnC = keyed(k.keys, u, q => [q.turn], 1)[0] * RAD * m;
         // hips lead shoulders by ~60ms into contact, creating natural torso coil & whip
         const turnH = keyed(k.keys, u + 0.06, q => [q.turn], 1)[0] * RAD * m;
-        c += wrap(k.phi - turnC - c) * w; h += wrap(k.phi - turnH * 0.58 - h) * w;
+        c += wrap(k.phi - turnC - c) * w; h += wrap(k.phi - turnH * (k.d.coil ?? 0.58) - h) * w;
       }
       hip[i] = h; chest[i] = c;
     }
     const uw = (a) => { for (let i = 1; i < a.length; i++) a[i] = a[i - 1] + wrap(a[i] - a[i - 1]); return a; }; const H = blur(uw(hip), 2.4), C = blur(uw(chest), 1.4), FC = uw(face);
     // feet: a foot stays where it lands until the body has moved on, then steps to where it will be needed
     const wide = (i) => { const t = i / FPS, k = near(t), sp = SP[i]; if (k?.d.stance && t > k.t - 0.50 && t < k.t + 0.40) return k.d.stance * s; return ((t < 0.2 && !midway) || (!next(t) && t > ball.end + 0.6) ? 0.42 : k ? 0.72 : 0.66 - 0.34 * sm((sp - 3) / 8)) * s; };
-    const home = (i, e) => { i = clamp(Math.round(i), 0, N - 1); const r = right(H[i]), w = wide(i) * e, z = Z[i] + r[1] * w; return [X[i] + r[0] * w, first && i < first.t * FPS + 4 && Math.abs(Z[i]) > 18 ? Math.sign(z) * Math.max(Math.abs(z), 22.68) : z, H[i] - e * 0.16]; }; // natural athletic toe-out; server's toes stay behind baseline on court
+    const lunging = (i) => { const t = i / FPS, k = near(t); return k?.d.lunge && t > k.t - 0.60 && t < k.t + 0.62 ? k : null; }; // one foot well in front of the other, until the player is up again
+    const home = (i, e) => { i = clamp(Math.round(i), 0, N - 1); const g = lunging(i); if (g) { const [x, , z] = along(g.phi, e === m ? [0.42 * s, 0, -0.62 * s] : [-0.22 * s, 0, g.d.lunge * s], m); return [X[i] + x, Z[i] + z, g.phi - m * (e === m ? 0.85 : 0.15)]; } const r = right(H[i]), w = wide(i) * e, z = Z[i] + r[1] * w; return [X[i] + r[0] * w, first && i < first.t * FPS + 4 && Math.abs(Z[i]) > 18 ? Math.sign(z) * Math.max(Math.abs(z), 22.68) : z, H[i] - e * 0.16]; }; // natural athletic toe-out; server's toes stay behind baseline on court
     const mk = (e) => { const [x, z, y] = home(0, e); return { e, x, z, y, h: 0, p: 0, up: null }; }, ft = [mk(-1), mk(1)], feet = new Array(N);
     for (let i = 0; i < N; i++) {
       const sp = SP[i]; const need = ft.map(q => { const [x, z, y] = home(i + 5, q.e); return Math.hypot(x - q.x, z - q.z) + Math.abs(wrap(y - q.y)) * 0.55; });
@@ -91,6 +92,7 @@ export function* baking(point, only = null, as = null) {
       for (const q of ft) if (q.up) { const u = (i - q.up.i) / q.up.n, k = sm(u), run = sm((sp - 4) / 9); q.x = q.up.x0 + (q.up.x - q.up.x0) * k; q.z = q.up.z0 + (q.up.z - q.up.z0) * k; q.y = q.up.y0 + (q.up.y - q.up.y0) * k; q.h = Math.sin(Math.PI * u) * (0.16 + 0.42 * run); q.p = Math.sin(Math.PI * Math.min(1, u * 1.5)) * (0.25 + 0.75 * run) - (u > 0.67 ? run * 0.3 * Math.sin((u - 0.67) * 9.5) : 0); if (u >= 1) { q.up = null; q.h = q.p = 0; } }
       feet[i] = [[ft[0].x, ft[0].h, ft[0].z, ft[0].y, ft[0].p], [ft[1].x, ft[1].h, ft[1].z, ft[1].y, ft[1].p]];
     }
+    const after = (u) => sm((u + 0.02) / 0.24) * (1 - sm((u - 0.36) / 0.46)); // down into a lunge after the hit, and up again
     // height of the hips: natural athletic knee bend at ready (not a deep squat), trophy knee load → drive on serves/overheads, low-to-high lift on groundstrokes/lobs
     let py = new Float64Array(N); const hop = new Float64Array(N);
     for (let i = 0; i < N; i++) {
@@ -99,7 +101,7 @@ export function* baking(point, only = null, as = null) {
       if (!next(t) && t > ball.end + 0.4) y = 2.98;
       if (k) {
         const u = t - k.t, w = sm((u - k.a + 0.2) / 0.4) * (1 - sm((u - 0.14) / 0.42)), h = k.at[1];
-        if (k.d.hips) y += (k.d.hips - y) * sm((u + 0.42) / 0.30) * (1 - sm((u - 0.12) / 0.40)); else if (k.hit) {
+        if (k.d.lunge) y -= k.d.sink * after(u); if (k.d.hips) y += (k.d.hips - y) * sm((u + 0.42) / 0.30) * (1 - sm((u - 0.12) / 0.40)); else if (k.hit) {
           if (h > 6 || k.d.kind === 'over') {
             // trophy knee bend load around u=-0.34, then upward leg drive through contact
             const load = Math.exp(-(((u + 0.34) / 0.19) ** 2)), drive = sm((u + 0.20) / 0.18) * (1 - sm((u - 0.08) / 0.32));
@@ -119,13 +121,13 @@ export function* baking(point, only = null, as = null) {
     for (let i = 0; i < N; i++) {
       const t = i / FPS, vx = VX[i], vz = VZ[i], i2 = clamp(i + 6, 0, N - 1), i1 = clamp(i - 6, 0, N - 1), ax = (VX[i2] - VX[i1]) * 5, az = (VZ[i2] - VZ[i1]) * 5, sp = SP[i], hp = hop[i] * 0.13, fc = fwd(C[i]);
       // lean: into the run, and athletic balance forward over the balls of the feet when ready
-      let bow = 0; for (const k of mine) if (k.d.bow) { const u = t - k.t; bow += k.d.bow * sm((u + 0.40) / 0.30) * (1 - sm((u - 0.10) / 0.45)); }
+      let bow = 0; for (const k of mine) if (k.d.bow) { const u = t - k.t; bow += k.d.bow * sm((u + 0.40) / 0.30) * (1 - sm((u - 0.10) / 0.45)); } let heel = 0; for (const k of mine) if (k.d.lunge) { bow += k.d.fold * after(t - k.t); heel += 0.8 * after(t - k.t); }
       const crouch = clamp((3.04 - py[i]) / 0.36, 0, 2.2), leanX = fc[0] * (0.08 + 0.18 * crouch + bow) + clamp(ax * 0.011 + vx * 0.012, -0.4, 0.4), leanZ = fc[1] * (0.08 + 0.18 * crouch + bow) + clamp(az * 0.011 + vz * 0.012, -0.4, 0.4);
-      const back = -0.14 * crouch, fh = fwd(H[i]), bob = sp > 5 ? Math.abs(Math.sin(i * 0.17)) * 0.05 : Math.sin(i * 0.05 + pl.id.charCodeAt(0)) * 0.012; let tip = 0; for (const k of all(t)) tip += (keyed(k.keys, t - k.t, q => [q.tip], 1)[0] * RAD - tip) * into(k, t);
-      put(i, I.pel, X[i] + fh[0] * back, py[i] * s + hp * 0.8 + bob, Z[i] + fh[1] * back); put(i, I.hip, H[i]); put(i, I.chest, C[i]); put(i, I.lean, leanX, leanZ); put(i, I.side, m, tip);
+      const sit = -0.14 * crouch, fh = fwd(H[i]), bob = sp > 5 ? Math.abs(Math.sin(i * 0.17)) * 0.05 : Math.sin(i * 0.05 + pl.id.charCodeAt(0)) * 0.012; let tip = 0; for (const k of all(t)) tip += (keyed(k.keys, t - k.t, q => [q.tip], 1)[0] * RAD - tip) * into(k, t);
+      put(i, I.pel, X[i] + fh[0] * sit, py[i] * s + hp * 0.8 + bob, Z[i] + fh[1] * sit); put(i, I.hip, H[i]); put(i, I.chest, C[i]); put(i, I.lean, leanX, leanZ); put(i, I.side, m, tip);
       const fL = feet[i][0], fR = feet[i][1];
-      put(i, I.footL, fL[0], fL[1] + hp, fL[2], fL[3], fL[4] + hp * 1.5);
-      put(i, I.footR, fR[0], fR[1] + hp, fR[2], fR[3], fR[4] + hp * 1.5);
+      put(i, I.footL, fL[0], fL[1] + hp, fL[2], fL[3], (m < 0 && heel ? Math.max(heel, fL[4]) : fL[4]) + hp * 1.5);
+      put(i, I.footR, fR[0], fR[1] + hp, fR[2], fR[3], (m > 0 && heel ? Math.max(heel, fR[4]) : fR[4]) + hp * 1.5);
       pump[i] = sp > 5 ? Math.sin(i * 0.17) * sm((sp - 5) / 5) : 0; rests[i] = Math.max(midway ? 0 : 1 - sm((t - 0.1) / 0.6), sm((t - ball.end - 0.4) / 0.7));
     }
     yield;
