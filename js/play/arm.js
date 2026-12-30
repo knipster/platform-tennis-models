@@ -99,9 +99,9 @@ export const toWorld = (T, o, i, e = 1) => { const v = turnOut(T, o[i], o[i + 1]
 export const heading = (T, o, i, e = 1) => turnOut(T, o[i], o[i + 1], o[i + 2], e);
 
 /* ---------- ready, resting and serving arms, and the swings in between */
-const SEEDS = { fore: [[25, 25, 20, 75, 30, -45, -5], [40, 35, 10, 60, 20, -40, -5], [60, 40, 20, 50, 20, -40, 0], [45, 25, -10, 70, -25, -40, 0]], back: [[60, -10, -30, 50, -20, -10, 0], [45, 5, -50, 70, -40, -20, 0], [75, -20, -10, 30, 0, -10, 0]], over: [[60, 125, 50, 25, -20, -5, -18], [90, 100, 40, 30, -30, -10, -15], [40, 135, 70, 30, 10, 0, -15]] };
+const SEEDS = { fore: [[25, 25, 20, 75, 30, -45, -5], [40, 35, 10, 60, 20, -40, -5], [60, 40, 20, 50, 20, -40, 0], [45, 25, -10, 70, -25, -40, 0]], back: [[60, -10, -30, 50, -20, -10, 0], [45, 5, -50, 70, -40, -20, 0], [75, -20, -10, 30, 0, -10, 0]], under: [[-12, 11, -30, 45, -28, -8, -22], [10, 0, -30, 15, -40, 0, -25], [30, 5, -20, 30, -50, 10, -10]], over: [[60, 125, 50, 25, -20, -5, -18], [90, 100, 40, 30, -30, -10, -15], [40, 135, 70, 30, 10, 0, -15]] };
 // which way the upper arm likes to point for a paddle at height y above the shoulders: down and a little forward, and up only as far as a high ball asks. It never swings across the chest
-const elbow = (kind, y) => { const k = clamp((y + 0.9) / 2.4, 0, 1); return unit(kind === 'fore' ? [0.22 + 0.25 * k, -0.88 + 1.05 * k, 0.42 + 0.35 * k] : [-0.10, -0.80 + 0.85 * k, 0.58 + 0.40 * k]); };
+const elbow = (kind, y) => { if (kind === 'under') return [0.15, -0.96, 0.22]; const k = clamp((y + 0.9) / 2.4, 0, 1); return unit(kind === 'fore' ? [0.22 + 0.25 * k, -0.88 + 1.05 * k, 0.42 + 0.35 * k] : [-0.10, -0.80 + 0.85 * k, 0.58 + 0.40 * k]); };
 const pick = (s, goals, seeds, lam, grip) => { let best = null, c = 1e9; for (const a of seeds) { const q = angles(...a, 0), p = angles(...a, 0); q[7] = grip; const e = solve(q, s, goals, p, lam, { tries: 40 }); if (e < c) { c = e; best = q; } } return best; };
 const HELD = {}; // the poses between shots never change for a player of one size
 export function poses(s) {
@@ -123,7 +123,7 @@ export const along = (yaw, q, side) => { const f = [sin(yaw), cos(yaw)], x = q[0
 export function wish(T, q, k, root, miss) {
   const L = (v) => along(k.phi, v, T.side), d = L(q.p), g = Math.exp(-((q.t / (q.t < 0 ? 0.24 : 0.2)) ** 2)), hit = q.t === 0;
   const face = hit ? (k.n ? k.n.map(v => k.d.back ? -v : v) : null) : q.palm && L(q.palm);
-  return { p: toBody(T, hit ? k.at : d.map((v, j) => v + (j === 1 ? 0 : root[j]) + miss[j] * g)), a: turnIn(T, unit(L(q.a))), f: face && turnIn(T, unit(face)), u: q.elbow && unit(q.elbow), wp: hit ? 14 : 2.2, wa: hit ? 0.9 : 1.1, wf: hit ? 3.5 : 0.7 };
+  return { p: toBody(T, hit ? k.at : d.map((v, j) => v + (j === 1 ? 0 : root[j]) + miss[j] * g)), a: turnIn(T, unit(L(q.a))), f: face && turnIn(T, unit(face)), u: q.elbow && unit(q.elbow), wp: hit ? 14 : 2.2, wa: hit ? 0.9 : 1.1, wf: hit ? (k.d.open === undefined ? 3.5 : 7) : 0.7 };
 }
 // Turns a stroke's keys into arms. goal(key) is the wish above. The arm at contact is found first and the rest follow outward from it, each
 // staying as near its neighbour as it can, so the arm moves only as much as the shot asks
@@ -131,7 +131,7 @@ export function learn(keys, goal, s, stroke, ends) {
   const at = keys.findIndex(k => k.t === 0), grip = stroke.grip * D, want = (k) => { const g = goal(k), l = [[F.P, ...g.p, g.wp], [F.a, ...g.a, g.wa]]; if (g.f) l.push([F.f, ...g.f, g.wf]);
     if (g.u) l.push([F.up, ...g.u, stroke.kind === 'fore' ? 1.3 : 0.8]); else if (stroke.kind !== 'over') l.push([F.up, ...elbow(stroke.kind, g.p[1] / s), stroke.kind === 'fore' ? 1.5 : 0.8]); return l; };
   CROSS = stroke.kind === 'fore' ? -0.30 : -0.74; const Qs = keys.map(() => null); let left = 0; { const g = want(keys[at]); Qs[at] = pick(s, g, SEEDS[stroke.kind], some(0.55), grip); place(Qs[at], s, O); left = [g[0][1] - O[12], g[0][2] - O[13], g[0][3] - O[14]]; }
-  const PACE = (stroke.kind === 'over' ? [700, 700, 1300, 850, 1000, 1000, 700] : [480, 480, 600, 480, 640, 520, 400]).map(v => v * D), step = (i, j, end) => { FROM = Qs[j]; STEP = PACE.map(v => v * abs(keys[i].t - keys[j].t)); const q = Float64Array.from(Qs[j]), p = Float64Array.from(Qs[j]), k = (i === 0 || i === keys.length - 1) ? 0.4 : 0.12; for (let n = 0; n < 7; n++) p[n] += (end[n] - p[n]) * k; if (keys[i].like) for (let n = 0; n < 7; n++) { p[n] = keys[i].like[n] * D; q[n] += clamp(p[n] - q[n], -STEP[n], STEP[n]); } /* the arm a key looks like, where there is more than one way to put the paddle there */ solve(q, s, want(keys[i]), p, some(1.6), { tries: 30 }); FROM = null; Qs[i] = q; };
+  const PACE = (stroke.kind === 'over' || stroke.kind === 'under' ? [700, 700, 1300, 850, 1000, 1000, 700] : [480, 480, 600, 480, 640, 520, 400]).map(v => v * D), step = (i, j, end) => { FROM = Qs[j]; STEP = PACE.map(v => v * abs(keys[i].t - keys[j].t)); const q = Float64Array.from(Qs[j]), p = Float64Array.from(Qs[j]), k = (i === 0 || i === keys.length - 1) ? 0.4 : 0.12; for (let n = 0; n < 7; n++) p[n] += (end[n] - p[n]) * k; if (keys[i].like) for (let n = 0; n < 7; n++) { p[n] = keys[i].like[n] * D; q[n] += clamp(p[n] - q[n], -STEP[n], STEP[n]); } /* the arm a key looks like, where there is more than one way to put the paddle there */ solve(q, s, want(keys[i]), p, some(1.6), { tries: 30 }); FROM = null; Qs[i] = q; };
   for (let i = at - 1; i >= 0; i--) step(i, i + 1, ends); for (let i = at + 1; i < keys.length; i++) { CROSS = -0.74; step(i, i - 1, ends); } CROSS = -0.74; return { q: Qs, left };
 }
 // smooth through every key and never past one, so an angle inside its range at the keys is inside it all the way
