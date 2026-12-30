@@ -28,7 +28,7 @@ const key = (t, p, a, turn, free, tip = 0, more = {}) => ({ t, p, a, turn, free,
 // the hit, with a key just before it and one just after, so that the paddle goes through the ball at speed instead of stopping there.
 // v: how the paddle moves as it hits, in feet a second.  open: as above, or null where the ball decides how the face looks.  uncoil: how fast the shoulders turn, in degrees a second
 const through = (k, v, open, uncoil, d = 0.034) => { const at = (e) => key(e * d, k.p.map((q, j) => q + v[j] * e * d), k.a, k.turn - uncoil * e * d, k.free, k.tip, open === null ? { ...(k.elbow && { elbow: k.elbow }), ...(k.both && { both: k.both }), asHit: true } : { palm: [0, Math.sin(open), Math.cos(open)] }); return [at(-1), k, at(1)]; };
-const aside = (h) => { const k = lerp(0, 1, (4.4 - h) / 0.7); return 22 * k * k * (3 - 2 * k) * lerp(0, 1, (h - 1.6) / 1.0); }; // how much further the shoulders stay turned for a low dropshot, in degrees: square to the net, a low ball close in leaves the elbow nowhere to go but through the ribs. Less again near the deck, where the legs are in the way
+const aside = (h, top = 4.4, over = 0.7) => { const k = lerp(0, 1, (top - h) / over); return 22 * k * k * (3 - 2 * k) * lerp(0, 1, (h - 1.6) / 1.0); }; // how much further the shoulders stay turned for a low dropshot or dink, in degrees: square to the net, a low ball close in leaves the elbow nowhere to go but through the ribs. Less again near the deck, where the legs are in the way
 const DROP = [92, 46, 42, 114, 48, -60, 4]; // the arm as the paddle drops behind the shoulder, joint by joint in degrees
 const PAST = [48, 54, 38, 115, -66, 42, -12]; // and as it comes down past a high hit
 const S = {
@@ -184,9 +184,9 @@ const S = {
     key(0.45, [-0.80, Math.max(3.7, h - 0.40), 1.50], [-0.45, 0.84, 0.28], -24, [-1.10, 3.4, 0.7])] },
   'push-dink': { stroke: 'forehand-dink', kind: 'fore', grip: 5, stand: [1.9, 1.15], low: 0.35, open: 0.30, heights: [2.2, 5.2], keys: (h) => [
     key(-0.48, [0.95, Math.max(3.7, Math.min(4.9, h)), 1.25], [0.25, 0.94, 0.15], 26, [-0.35, 3.8, 1.6]),
-    key(-0.22, [1.87, h - 0.12, 0.57], [0.75, 0.60, -0.06], 32, [-0.48, 3.7, 1.6], 0, { palm: [0.10, 0.22, 0.96], elbow: [0.80, -0.60, 0.05] }),
-    key(0, [1.90, h, 1.15], [0.75, 0.57, -0.18], 20, [-0.60, 3.6, 1.5], 0, { elbow: [0.80, -0.60, 0.05] }),
-    key(0.20, [1.75, h + 0.30, 1.73], [0.75, 0.60, 0.28], 10, [-0.68, 3.6, 1.4], 0, { palm: [-0.15, 0.25, 0.95], elbow: [0.80, -0.60, 0.05] }),
+    key(-0.22, [1.87, h - 0.12, 0.57], [0.75, 0.60, -0.06], 32 + aside(h, 3.7, 0.2), [-0.48, 3.7, 1.6], 0, { palm: [0.10, 0.22, 0.96], elbow: [0.80, -0.60, 0.05] }),
+    key(0, [1.90, h, 1.15], [0.75, 0.57, -0.18], 20 + aside(h, 3.7, 0.2), [-0.60, 3.6, 1.5], 0, { elbow: [0.80, -0.60, 0.05] }),
+    key(0.20, [1.75, h + 0.30, 1.73], [0.75, 0.60, 0.28], 10 + aside(h, 3.7, 0.2), [-0.68, 3.6, 1.4], 0, { palm: [-0.15, 0.25, 0.95], elbow: [0.80, -0.60, 0.05] }),
     key(0.50, [0.85, Math.max(3.8, h), 1.85], [0.20, 0.92, 0.34], 6, [-0.55, 3.6, 1.4])] },
   'push-backhand-dink': { stroke: 'backhand-dink', kind: 'back', grip: 48, stand: [-1.5, 1.45], low: 0.35, back: 1, open: 0.30, heights: [2.2, 5.0], keys: (h) => [
     key(-0.48, [-0.60, Math.max(3.7, Math.min(4.8, h)), 1.30], [-0.42, 0.88, 0.10], -28, null),
