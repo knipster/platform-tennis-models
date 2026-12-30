@@ -159,7 +159,7 @@ export function* baking(point, only = null, as = null) {
       let O3 = null, wO = 0; if (sp > 7 || rest > 0) { O3 = W(c, mix([-0.90, 3.35 * s, 0.55 - pump[i] * 0.6], [-0.78, 2.45 * s, 0.25 + pump[i] * 0.2], rest)); wO = Math.max(sm((sp - 7) / 4), rest); }
       const act = all(t);
       for (const k of act) {
-        const u = t - k.t, w = into(k, t), oa = k.oa; if (oa.length) { const lo = oa[0].t, r = W(k.phi, keyed(oa, u, g => g.free, 3).map(v => k.d.hips || k.d.coil ? v * s : v)), y = w * (lo > k.a ? sm((u - lo + 0.16) / 0.16) : 1); O3 = O3 ? mix(O3, r, y) : r; wO += (1 - wO) * y; } if (oa.length && oa[0].t > k.a) wO *= 1 - w * (1 - sm((u - oa[0].t + 0.16) / 0.16));
+        const u = t - k.t, w = into(k, t), oa = k.oa; if (oa.length) { const lo = oa[0].t, r = W(k.phi, keyed(oa, u, g => g.free, 3).map(v => k.d.hips || k.d.coil || k.d.grown ? v * s : v)), y = w * (lo > k.a ? sm((u - lo + 0.16) / 0.16) : 1); O3 = O3 ? mix(O3, r, y) : r; wO += (1 - wO) * y; } if (oa.length && oa[0].t > k.a) wO *= 1 - w * (1 - sm((u - oa[0].t + 0.16) / 0.16));
       }
       place(read(i, I.arm, q), s, O); const P = toWorld(T, O, F.P), A = heading(T, O, F.a), N3 = heading(T, O, F.f); let palm = [-0.75, -0.35, -0.1], wn = 0.35;
       // the server's free hand carries the ball up on open fingers and lets it go
