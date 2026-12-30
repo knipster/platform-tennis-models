@@ -13,6 +13,8 @@
 // open  how far the face is laid back at the hit, up over forward, for a shot whose ball doesn't leave the way a flat hit would send it
 // coil  how much of the shoulder turn the hips make, 0 to 1.  lunge  how far in front of the player the front foot is while they hit, in feet, with the other behind.
 // sink, fold  how far the hips go down, in feet, and how far the trunk comes forward, after the hit, for a swing that ends in a lunge
+// tall  how much straighter the legs are than usual while they get ready and hit, in feet.  tiptoe  how far the heels come up before the hit, 0 to 1
+// plant, toes  where the back foot and the front foot are, each [out, forward] in feet, and how far they turn out, for a swing with a stance of its own
 // step  how far the player moves forward into the ball, in feet, when the swing is shown by itself. In a point the player's own path decides
 // The frame faces along the shot. Left-handers use the same keys mirrored.
 // stand is where the feet are from the ball at contact: the ball is this far [out, forward] of the player.
@@ -22,6 +24,9 @@ import { PICKS } from './picks.js';
 const lerp = (a, b, k) => a + (b - a) * Math.min(1, Math.max(0, k)), up = (h, d) => h + d * lerp(1, -0.7, (h - 3.8) / 2.2); // the finish rises from a low ball and comes down over a high one
 const tip = (h, [x, y, z]) => { const k = lerp(0, 1, (h - 3.0) / 1.8); return [x * (1 - 0.35 * k), y + (0.72 - y) * k, z]; }; // the paddle hangs level or below for a low ball and stands up for a high one
 const key = (t, p, a, turn, free, tip = 0, more = {}) => ({ t, p, a, turn, free, tip, ...more });
+// the hit, with a key just before it and one just after, so that the paddle goes through the ball at speed instead of stopping there.
+// v: how the paddle moves as it hits, in feet a second.  open: as above.  uncoil: how fast the shoulders turn, in degrees a second
+const through = (k, v, open, uncoil, d = 0.034) => { const at = (e) => key(e * d, k.p.map((q, j) => q + v[j] * e * d), k.a, k.turn - uncoil * e * d, k.free, k.tip, { palm: [0, Math.sin(open), Math.cos(open)] }); return [at(-1), k, at(1)]; };
 const DROP = [92, 46, 42, 114, 48, -60, 4]; // the arm as the paddle drops behind the shoulder, joint by joint in degrees
 const PAST = [48, 54, 38, 115, -66, 42, -12]; // and as it comes down past a high hit
 const S = {
@@ -122,31 +127,38 @@ const S = {
     key(0.15, [-1.05, h - 0.12, 2.12], [-0.62, 0.62 - Math.max(0, 3.8 - h) * 0.25, 0.40], -22, [-1.50, lerp(3.3, 2.9, (h - 4) / 1.5), -0.02], 0, { palm: [-0.45, -0.30, -0.80] }),
     key(0.45, [-0.25, Math.max(3.6, h - 0.35), 1.90], [-0.22, 0.86, 0.46], -4, [-1.00, 3.4, 0.7])] },
   // the shots for certain moments. open: how far the face is laid back at the hit, for a ball that is brushed, cut or cushioned and doesn't leave the way the paddle came
-  'standard-cutter': { stroke: 'cutter', kind: 'over', grip: 45, stand: [1.10, 0.80], low: 0, open: 0.28, coil: 0.78, lunge: 1.25, sink: 0.42, fold: 0.55, heights: [5.8, 8.0], keys: (h) => [
+  'standard-cutter': { stroke: 'cutter', kind: 'over', grip: 45, stand: [1.10, 0.80], low: 0, open: 0.28, coil: 0.78, lunge: 1.25, sink: 0.42, fold: 0.55, tall: 0.16, heights: [6.1, 7.4], keys: (h) => [
     key(-0.95, [0.85, 4.0, 0.60], [0.30, 0.90, 0.20], 60, [-0.20, 4.4, 1.7], 0),
     key(-0.60, [0.62, 6.00, -0.85], [0.08, 0.97, -0.15], 86, [-0.10, 6.3, 1.5], -10, { elbow: [0.95, -0.10, -0.28] }),
     key(-0.24, [0.60, 6.10, -0.95], [0.05, 0.97, -0.18], 88, [-0.10, 6.4, 1.5], -12, { elbow: [0.96, -0.05, -0.28] }),
+    key(-0.17, [0.75, 5.95, -1.20], [0.05, 0.85, -0.50], 82, [-0.25, 6.0, 1.45], -7, { elbow: [0.96, -0.05, -0.28] }),
     key(-0.11, [0.95, 5.2, -1.25], [0.20, -0.15, -0.95], 70, [-0.40, 5.4, 1.4], 0, { elbow: [0.86, 0.40, 0.28], like: DROP }),
-    key(0, [1.10, h, 0.80], [0.52, 0.82, -0.24], 38, [-0.92, 3.7, 1.25], 14),
-    key(0.09, [1.15, Math.min(h - 1.5, 5.4), 1.95], [0.30, 0.20, 0.93], 10, [-0.75, 3.3, 0.9], 8, { palm: [-0.45, -0.85, 0.25] }),
+    ...through(key(0, [1.10, h, 0.80], [0.52, 0.82, -0.24], 38, [-0.30, 3.80, 1.60], 14), [3, -2 - Math.max(0, h - 6.8) * 9, 32], 0.28, 180),
+    key(0.09, [1.15, Math.min(h - 1.5, 5.9), 1.95], [0.30, 0.20, 0.93], 10, [-0.75, 3.3, 0.9], 8, { palm: [-0.45, -0.85, 0.25] }),
     key(0.24, [0.15, 1.95, 2.05], [-0.40, -0.72, 0.57], -14, [-0.85, 3.0, 0.7], 0, { palm: [-0.80, -0.10, -0.55], elbow: [0.20, -0.60, 0.78] }),
     key(0.46, [-0.60, 3.10, 1.85], [-0.86, 0.42, 0.28], -18, [-0.95, 3.5, 0.9], 0, { palm: [-0.40, -0.55, -0.70], elbow: [0.05, -0.80, 0.60] }),
     key(0.78, [0.10, 4.1, 1.70], [-0.36, 0.84, 0.40], -6, [-0.55, 3.9, 1.6])] },
-  'open-face-cutter': { stroke: 'cutter', kind: 'over', grip: 35, stand: [0.92, 0.82], low: 0.1, open: 0.62, coil: 0.70, lunge: 1.05, sink: 0.20, fold: 0.22, heights: [5.0, 6.7], keys: (h) => [
-    key(-0.85, [0.95, 4.2, 0.40], [0.30, 0.92, 0.10], 48, [-0.25, 4.5, 1.7], 0),
-    key(-0.52, [1.25, 5.65, -0.50], [0.22, 0.95, -0.12], 66, [-0.15, 6.0, 1.5], -6, { elbow: [0.95, -0.22, -0.20] }),
-    key(-0.28, [1.28, 5.75, -0.65], [0.24, 0.94, -0.18], 64, [-0.20, 5.9, 1.5], -6, { elbow: [0.96, -0.18, -0.20] }),
-    key(-0.15, [1.22, Math.min(6.5, h + 0.42), -0.52], [0.34, 0.84, -0.42], 44, [-0.50, 4.9, 1.4], 2),
-    key(0, [0.92, h, 0.82], [0.42, 0.74, -0.53], 22, [-0.80, 3.9, 1.2], 9),
-    key(0.20, [0.72, h - 1.00, 1.75], [0.22, 0.62, 0.15], 6, [-0.80, 3.5, 1.0], 2, { palm: [-0.15, 0.78, 0.60] }),
-    key(0.50, [0.10, 3.55, 1.95], [-0.25, 0.80, 0.55], -6, [-0.75, 3.4, 0.9], 0, { palm: [-0.70, 0.10, 0.45] })] },
-  'open-stance-cutter': { stroke: 'cutter', kind: 'over', grip: 40, stand: [0.95, 0.95], low: 0, open: 0.28, lunge: 0.45, sink: 0.16, fold: 0.26, heights: [5.4, 7.8], keys: (h) => [
-    key(-0.50, [1.08, 4.8, 0.20], [0.22, 0.94, 0.12], 20, [-0.45, 5.0, 1.6], -4, { elbow: [0.80, -0.55, 0.10] }),
-    key(-0.27, [1.05, 5.95, -0.40], [0.18, 0.95, -0.12], 30, [-0.45, 5.5, 1.5], -4, { elbow: [0.96, -0.12, -0.05] }),
-    key(-0.12, [1.25, lerp(5.9, 6.3, h - 6.6), -0.10], [0.50, 0.70, -0.44], 22, [-0.65, 4.6, 1.4], 4),
-    key(0, [0.95, h, 0.95], [0.48, 0.84, -0.24], 8, [-0.85, 3.8, 1.2], lerp(4, 18, (h - 5.6) / 1.8)),
-    key(0.12, [0.60, Math.min(h - 1.3, 4.9), 2.05], [0.05, 0.10, 0.98], -8, [-0.8, 3.4, 1.0], 4, { palm: [-0.50, -0.80, 0.20] }),
-    key(0.32, [-0.35, 2.85, 1.95], [-0.66, -0.20, 0.65], -18, [-0.8, 3.3, 0.9], 0, { palm: [-0.78, -0.25, -0.45], elbow: [0.10, -0.70, 0.70] })] },
+  // a firm push from beside the head, up and deep, with the face laid back and hardly any turn: closer to a high volley than to a cutter
+  'push-overhead': { stroke: 'cutter', kind: 'fore', grip: 10, stand: [1.75, 1.30], low: 0, open: 0.42, coil: 0.6, stance: 0.86, step: 0.45, tall: 0.10, sink: -0.10, heights: [4.5, 5.9], keys: (h) => [
+    key(-1.05, [0.70, 4.4, 1.30], [0.12, 0.96, 0.15], 14, [-0.35, 4.3, 1.5]),
+    key(-0.62, [1.15, 5.75, 0.50], [0.16, 0.98, 0.02], 34, [-0.35, 5.2, 1.5], 0, { palm: [0.10, 0.10, 0.98] }),
+    key(-0.32, [1.65, h + 0.32, 0.18], [0.42, 0.72, -0.52], 36, [-0.60, 4.9, 1.5], 0, { palm: [0.05, 0.60, 0.78] }),
+    ...through(key(0, [1.75, h, 1.30], [0.56, 0.75, -0.34], 20, [-0.95, 4.2, 1.3], 0, { elbow: [0.55, -0.78, 0.20] }), [-1.5, 2.5, 13], 0.42, 60),
+    key(0.20, [1.30, h + 0.38, 2.45], [0.32, 0.92, -0.05], 6, [-0.95, 4.0, 1.2], 0, { palm: [-0.10, 0.28, 0.95] }),
+    key(0.48, [0.85, h + 0.12, 2.50], [0.18, 0.97, 0.12], 0, [-0.85, 3.9, 1.2], 0, { palm: [-0.14, 0.08, 0.98] }),
+    key(0.95, [0.45, 4.3, 1.75], [-0.10, 0.94, 0.30], 0, [-0.45, 3.9, 1.6])] },
+  // up on the toes with both arms, a loose drop behind the head and a brush across the outside of the ball, with the feet close under the body
+  'light-slice-overhead': { stroke: 'cutter', kind: 'over', grip: 42, stand: [1.25, 0.85], low: 0, open: 0.12, coil: 0.50, plant: [[0.38, -0.26], [-0.38, 0.34]], toes: [0.75, 0.30], tall: 0.34, tiptoe: 0.32, sink: 0.12, fold: 0.16, heights: [5.8, 7.6], keys: (h) => [
+    key(-1.15, [0.45, 4.2, 1.45], [0.05, 0.93, 0.30], 12, null),
+    key(-0.85, [1.00, 5.0, 0.35], [0.22, 0.95, 0.05], 48, [-0.20, 5.3, 1.6], -4),
+    key(-0.58, [0.75, 6.15, -0.75], [0.10, 0.97, -0.15], 78, [-0.10, 6.35, 1.5], -11, { elbow: [0.95, -0.12, -0.28] }),
+    key(-0.34, [0.72, 6.10, -0.95], [0.05, 0.96, -0.22], 80, [-0.12, 6.30, 1.5], -11, { elbow: [0.95, -0.08, -0.28] }),
+    key(-0.15, [0.95, 5.2, -1.20], [0.20, -0.15, -0.95], 64, [-0.35, 5.2, 1.3], 0, { elbow: [0.86, 0.40, 0.28], like: DROP }),
+    ...through(key(0, [1.25, h, 0.85], [0.56, 0.82, -0.10], 40, [-0.72, 4.1, 1.35], 13), [7, -1 - Math.max(0, h - 6.8) * 7, 26], 0.12, 240),
+    key(0.13, [2.45, Math.min(h - 1.2, 5.4), 1.50], [0.92, 0.10, 0.38], 20, [-0.90, 3.9, 1.3], 6, { palm: [-0.25, -0.40, 0.88] }),
+    key(0.26, [1.45, 3.45, 2.20], [0.55, -0.45, 0.70], 8, [-0.85, 3.8, 1.1], 2, { palm: [-0.65, -0.55, 0.15] }),
+    key(0.42, [0.05, 2.95, 1.95], [-0.45, -0.45, 0.76], -4, [-0.80, 3.7, 1.0], 0, { palm: [-0.80, -0.20, -0.55], elbow: [0.12, -0.74, 0.66] }),
+    key(0.95, [0.15, 4.1, 1.70], [-0.30, 0.86, 0.40], 0, [-0.45, 3.9, 1.6])] },
   'brushed-roller': { stroke: 'roller', kind: 'fore', grip: -28, stand: [2.00, 1.55], low: 0.15, open: -0.12, coil: 0.72, lunge: 0.95, sink: 0.02, fold: 0.10, step: 1.0, heights: [3.0, 5.8], keys: (h) => [
     key(-1.05, [1.20, 4.5, 0.20], [0.35, 0.93, 0.05], 58, [-0.25, 5.6, 1.6], -4),
     key(-0.62, [1.95, 3.2, -0.80], [0.74, 0.05, -0.66], 70, [-0.20, 5.9, 1.5], -6, { elbow: [0.62, -0.74, -0.25] }),
