@@ -15,14 +15,16 @@ function turningStep(p, v, w, h) { // stepBall with the push of the spin added, 
 const step = (p, v, w, h) => w ? turningStep(p, v, w, h) : stepBall(p, v, h);
 const skin = (w, n, e) => { const r = [0, 0, 0]; r[n] = e * R; return [w[1] * r[2] - w[2] * r[1], w[2] * r[0] - w[0] * r[2], w[0] * r[1] - w[1] * r[0]]; }; // how fast the ball's skin moves where it touches. n: the axis the surface faces, e: the side of the ball that touches
 // every bounce and screen until the second bounce, as events of the point format, with t from 0. net: how far over the net it goes, in feet
-export function fly(p0, v0, spin = null, maxT = 8) {
-  const p = [...p0], v = [...v0], w = spin && [...spin], X = COURT.sideX - R, Z = COURT.backZ - R, ev = [], add = (type) => ev.push({ t: Math.max(t, (ev.at(-1)?.t ?? 0) + 0.001), type, at: [...p] }); let t = 0, bounces = 0, net = null; // two things at once, as in a corner, are kept a moment apart
+// until(p, v, bounces, screens): stop as soon as it says so, because somebody hits the ball there. Then met is { t, at }
+export function fly(p0, v0, spin = null, maxT = 8, until = null) {
+  const p = [...p0], v = [...v0], w = spin && [...spin], X = COURT.sideX - R, Z = COURT.backZ - R, ev = [], add = (type) => ev.push({ t: Math.max(t, (ev.at(-1)?.t ?? 0) + 0.001), type, at: [...p] }); let t = 0, bounces = 0, screens = 0, net = null; // two things at once, as in a corner, are kept a moment apart
   const rub = (n, e, f, grip) => { const u = w && skin(w, n, e); for (let j = 0; j < 3; j++) if (j !== n) v[j] = w ? v[j] - grip * (v[j] + u[j]) : v[j] * f; if (w) for (let j = 0; j < 3; j++) w[j] *= SPIN.keep; };
   while (t < maxT) {
     const y0 = p[1], x0 = p[0], z0 = p[2]; step(p, v, w, STEP); t += STEP;
     if (z0 * p[2] <= 0 && z0 !== p[2]) { const k = z0 / (z0 - p[2]), y = y0 + (p[1] - y0) * k, x = x0 + (p[0] - x0) * k, over = y - R - netTop(x); net ??= over; if (over < 0) { p[2] = Math.sign(z0) * 0.12; v[2] *= -0.08; v[0] *= 0.3; v[1] *= 0.3; add('net'); } }
-    for (const i of [0, 2]) { const lim = i ? Z : X; if (Math.abs(p[i]) > lim && p[i] * v[i] > 0 && p[1] < COURT.wall) { const e = Math.sign(p[i]); p[i] = e * lim; rub(i, e, WIRE.f, SPIN.wire); v[i] *= -WIRE.e; add('screen'); } }
+    for (const i of [0, 2]) { const lim = i ? Z : X; if (Math.abs(p[i]) > lim && p[i] * v[i] > 0 && p[1] < COURT.wall) { const e = Math.sign(p[i]); p[i] = e * lim; rub(i, e, WIRE.f, SPIN.wire); v[i] *= -WIRE.e; screens++; add('screen'); } }
     if (p[1] < R && v[1] < 0) { p[1] = R; bounces++; if (bounces === 2) { add('dead'); break; } add('bounce'); const e = lively(-v[1]) * (w ? SPIN.dull : 1); rub(1, -1, DECK.f, SPIN.grip); v[1] *= -e; }
+    if (until?.(p, v, bounces, screens)) return { ev, net, met: { t, at: [...p] } };
   }
   if (bounces < 2) add('dead'); return { ev, net };
 }

@@ -51,7 +51,7 @@ One point of platform tennis as plain JSON: where four players were, and when an
 | `dead` | the point is over | |
 | `air` | in flight when the film starts or ends | only as the first or last event |
 
-- `stroke` is one of `serve`, `overhead`, `forehand`, `forehand-lob`, `forehand-volley`, `backhand`, `backhand-lob`, `backhand-volley`, `cutter`, `roller`, `forehand-dropshot`, `backhand-dropshot`, `forehand-dink`, `backhand-dink`, `tweener`. Dinks belong to the team at the net. A `tweener` belongs to the players named under `SIGNATURE` in `site/js/play/picks.js`. No tool enforces either yet.
+- `stroke` is one of `serve`, `overhead`, `forehand`, `forehand-lob`, `forehand-volley`, `backhand`, `backhand-lob`, `backhand-volley`, `cutter`, `roller`, `forehand-dropshot`, `backhand-dropshot`, `forehand-dink`, `backhand-dink`, `tweener`. Dinks belong to the team at the net, which no tool enforces. A `tweener` belongs to the players named under `SIGNATURE` in `site/js/play/picks.js`: one of them is on every court, and `crew.js` gives them that part.
 - `note` (optional) is the line shown under the picture.
 
 **filmed** (optional): `{ "name", "at": [x, y, z], "to": [x, y, z], "fov" }`, the place a point was filmed from. The page adds it to the cameras, so the replay can be held up against the film. For film that cuts between cameras, add `"cuts": [{ "t", "at", "to", "fov" }]`, one for each stretch with the time it starts, and the view changes camera when the film did.
@@ -60,7 +60,7 @@ One point of platform tennis as plain JSON: where four players were, and when an
 
 ## What is worked out
 
-- **Ball flight.** Between two events the ball is under gravity and air drag only. Two places and two times fix one path, so a lob's height comes from how long it was in the air. Spin is left out.
+- **Ball flight.** Between two events the ball is under gravity and air drag only. Two places and two times fix one path, so a lob's height comes from how long it was in the air. Spin is left out, so a point whose shots spin has to have it in its bounces, as `tools/compose-shots.mjs` does.
 - **Bodies.** Turning, footwork, the split step, the swing and the free hand come from the track and the strokes. The paddle meets the ball exactly at each `hit`.
 
 This is why a point from video needs only hits, bounces, screens and player positions. The exact swing and stance on screen are drawn, not measured.
@@ -73,4 +73,4 @@ Put the file in `site/points/` and list it in `site/points/list.js`. The page of
 
 `node tools/pointcheck.mjs points/two-wires.js` tests the serve against the APTA rules, then that every shot clears the net and lands in, that no planted foot slides and that every paddle reaches its ball. Real points can fail the landing checks for good reasons, such as a shot that went out.
 
-`tools/compose.mjs` wrote the example. It plays a ball forward through bounces off the deck and the wire. How lively the deck and wire are is an estimate there (74% and 62% of the speed kept, straight on), not a measurement.
+`tools/compose-shots.mjs` wrote `soft-hands.js` and `between-the-legs.js`, with spin. `tools/compose.mjs` wrote the example. It plays a ball forward through bounces off the deck and the wire. How lively the deck and wire are is an estimate there (74% and 62% of the speed kept, straight on), not a measurement.

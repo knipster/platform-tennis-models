@@ -1,7 +1,8 @@
 // Checks a point against the rules and against the figures that play it: node tools/pointcheck.mjs [points/two-wires.js]
-import './render.mjs'; import { COURT, R, BallPath } from '../site/js/play/path.js'; import { Play } from '../site/js/play/play.js'; import { FPS, POSE, I } from '../site/js/play/motion.js'; import { look } from './swingtest.mjs';
-const point = (await import(new URL('../site/' + (process.argv[2] || 'points/two-wires.js'), import.meta.url))).default; let bad = 0; const ok = (n, v, more = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, more); };
-const ev = point.ball, hits = ev.filter(e => e.type === 'hit'), end = Object.fromEntries(point.players.map(p => [p.id, p.end === 'near' ? 1 : -1])), p = new Play(point), at = (t, id) => { const d = p.b.players.find(q => q.id === id).data, o = Math.round(t * FPS) * POSE; return [...d.slice(o, o + POSE)]; };
+import './render.mjs'; import { COURT, R, BallPath } from '../site/js/play/path.js'; import { Play } from '../site/js/play/play.js'; import { FPS, POSE, I } from '../site/js/play/motion.js'; import { castOf } from '../site/js/play/crew.js'; import { look } from './swingtest.mjs';
+const asked = (await import(new URL('../site/' + (process.argv[2] || 'points/two-wires.js'), import.meta.url))).default; let bad = 0; const ok = (n, v, more = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, more); };
+const p = new Play(asked), { point } = castOf(asked, p.four); // as these four play it, which may be turned round
+const ev = point.ball, hits = ev.filter(e => e.type === 'hit'), end = Object.fromEntries(point.players.map(p => [p.id, p.end === 'near' ? 1 : -1])), at = (t, id) => { const d = p.b.players.find(q => q.id === id).data, o = Math.round(t * FPS) * POSE; return [...d.slice(o, o + POSE)]; };
 // rules 9 and 10: the serve
 const s = hits[0], sv = at(s.t, s.by), sb = ev.find(e => e.t > s.t), side = end[s.by]; if (s.stroke === 'serve') { ok('server stands behind the baseline', [I.footL, I.footR].every(j => sv[j + 2] * side - 0.65 > COURT.z), `toes ${Math.min(sv[I.footL + 2] * side, sv[I.footR + 2] * side).toFixed(1)} ft less 0.65`);
 ok('serve lands in the service court diagonally across', sb.type === 'bounce' && sb.at[2] * side < 0 && Math.abs(sb.at[2]) <= 12 && sb.at[0] * s.at[0] < 0 && Math.abs(sb.at[0]) <= 8); }
