@@ -11,7 +11,7 @@ function sunk(P, D, at) { let d = 9; for (const [j, keep] of [[J.chest, (y) => y
 export function tryAll(look, body = new Player(look, null, 0), step = 2) {
   const D = dress(look), soft = Math.max(0, D.T.ease - 0.035), out = {}, deep = {}; let n = 0; body.s = look.height / 5.8;
   for (const id of ids) for (const level of LEVELS) if (suits(id, level)) for (const hand of ['right', 'left']) {
-    n++; const { b, at } = oneSwing(id, heightOf(SWINGS[id].stroke, level), hand, look.height), d = b.players[0].data, bad = {}, note = (w, v, t) => { if (!(bad[w]?.[0] >= v)) bad[w] = [v, t]; }; let last = null;
+    n++; const { b, at } = oneSwing(id, heightOf(id, level), hand, look.height), d = b.players[0].data, bad = {}, note = (w, v, t) => { if (!(bad[w]?.[0] >= v)) bad[w] = [v, t]; }; let last = null;
     for (let i = 0; i < b.frames; i++) {
       const pose = d.subarray(i * POSE, (i + 1) * POSE), t = i / FPS; for (const [w, v] of joints(pose, last, look.height / 5.8, 1 / FPS, SWINGS[id].open !== undefined).out) if (w !== 'free hand through the paddle' || v > 0.2) note(w, v, t); last = pose; if (i % step) continue; body.pose(pose, 0, t);
       for (const S of ['R', 'L']) { const who = (S === 'R') === (pose[I.side] > 0) ? 'paddle arm' : 'free arm', E = p.clone().fromArray(body.bones.boneMatrices, 0), side = S === 'R' ? -1 : 1, E0 = new Vector3(side * EL[0], EL[1], EL[2]), W0 = new Vector3(side * WR[0], WR[1], WR[2]); body.at(J['fore' + S], E0, E); const W = body.at(J['hand' + S], W0, new Vector3());

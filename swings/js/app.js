@@ -17,7 +17,8 @@ import { PLAYERS } from '../players/list.js';
 
 const $ = (id) => document.getElementById(id), fail = (m) => { $('wait').hidden = false; $('msg').textContent = m; }, STROKE = { serve: 'Serve', overhead: 'Overhead', forehand: 'Forehand', backhand: 'Backhand', 'forehand-lob': 'Forehand lob', 'backhand-lob': 'Backhand lob', 'forehand-volley': 'Forehand volley', 'backhand-volley': 'Backhand volley',
   cutter: 'Cutter', roller: 'Roller', 'forehand-dropshot': 'Forehand dropshot', 'backhand-dropshot': 'Backhand dropshot', 'forehand-dink': 'Forehand dink', 'backhand-dink': 'Backhand dink', tweener: 'Tweener' };
-const make = (text, on, more = {}) => { const b = document.createElement('button'); b.textContent = text; for (const k in more) b.setAttribute(k, more[k]); b.addEventListener('click', on); return b; };
+const WAS = { 'push-overhead': 'was Open-face cutter', 'light-slice-overhead': 'was Open-stance cutter' }; // names that were on this page before
+const make = (text, on, more = {}) => { const b = document.createElement('button'); b.textContent = text; if (WAS[more['data-k']]) { const s = document.createElement('small'); s.textContent = WAS[more['data-k']]; b.append(' ', s); } for (const k in more) b.setAttribute(k, more[k]); b.addEventListener('click', on); return b; };
 
 // the picks and names, kept in this browser where it allows that. Anything in them that the repo no longer has is dropped
 const KEY = 'paddle-swing-picks', copyOf = (v) => JSON.parse(JSON.stringify(v)); let names = copyOf(NAMES), picks = copyOf(PICKS), kept = true;

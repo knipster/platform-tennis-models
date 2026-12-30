@@ -12,7 +12,7 @@ const rates = (q, p) => { const v = (j) => Math.abs(q[j] - p[j]) / D * FPS; retu
 const note = (list) => (what, much, t) => { if (!(list[what]?.[0] >= much)) list[what] = [much, t]; };
 
 function court(id, level, hand, height = 5.8) {
-  const { b, d, at } = oneSwing(id, heightOf(SWINGS[id].stroke, level), hand, height), D = b.players[0].data, out = {}, bad = note(out), lim = FAST[/over|under/.test(d.kind) ? 'over' : 'ground']; let last = null;
+  const { b, d, at } = oneSwing(id, heightOf(id, level), hand, height), D = b.players[0].data, out = {}, bad = note(out), lim = FAST[/over|under/.test(d.kind) ? 'over' : 'ground']; let last = null;
   for (let i = 0; i < b.frames; i++) { const p = D.subarray(i * POSE, (i + 1) * POSE), t = (i / FPS).toFixed(2); for (const [w, v] of look(p, last, height / 5.8, 1 / FPS, d.open !== undefined).out) bad(w, v, t); if (last) for (const k of [33, 41]) rates(p.subarray(k, k + 8), last.subarray(k, k + 8)).forEach((v, j) => { if (v > lim[j]) bad(JOINT[j] + ' too fast', v, t); }); last = p; }
   const p = D.subarray(Math.round(1.7 * FPS) * POSE), off = Math.hypot(p[17] - at[0], p[18] - at[1], p[19] - at[2]) * 12; if (off > 1.2) bad('inches from the ball', off, 1.7); return out;
 }

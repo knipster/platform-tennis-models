@@ -19,7 +19,7 @@ async function load(look) {
     clip(what, hand, level, court = false) {
       if (what === 'hips' || what === 'up') return { length: 17, hit: null, high: false, ballSize: 0.104, draw(t, ms) { if (what === 'up') handUp(now, t, pose, hand === 'left'); else handsOnHips(now, t, pose, arms ||= hipArm(now)); given = true; fig.pose(pose, 0, ms, true); shown = pose; feet.position.set(0, 0.45, 0); root.position.set(0, 0, 0); }, ballAt: () => null };
       return clips[[what, hand, level, H, court]] ||= (() => {
-        const still = what === 'ready', q0 = still ? waiting(hand, H) : oneSwing(what, heightOf(SWINGS[what].stroke, level), hand, H, court || undefined), { b, x, z, stroke } = q0, d = b.players[0].data, { from, length, hit } = still ? { from: 1.2, length: 2.8, hit: null } : partOf(q0, court);
+        const still = what === 'ready', q0 = still ? waiting(hand, H) : oneSwing(what, heightOf(what, level), hand, H, court || undefined), { b, x, z, stroke } = q0, d = b.players[0].data, { from, length, hit } = still ? { from: 1.2, length: 2.8, hit: null } : partOf(q0, court);
         return { length, hit, high: /serve|overhead|cutter/.test(stroke), flight: court && !still ? flightOf(q0) : null, ballSize: 0.104,
           draw(t, ms) { const i = Math.min(b.frames - 1.001, Math.max(0, (from + t) * FPS)), n = Math.floor(i), u = i - n; for (let j = 0; j < POSE; j++) { const p = d[n * POSE + j], q = d[(n + 1) * POSE + j]; pose[j] = j === I.side ? (u < 0.5 ? p : q) : p + (q - p) * u; } given = false; fig.pose(pose, 0, ms); shown = pose; feet.position.set(pose[I.pel], 0.45, pose[I.pel + 2]); root.position.set(-x, 0, -z); },
           ballAt(t) { const p = still ? null : b.ballAt(Math.max(0, from + t)); return p && [p[0] - x, p[1], p[2] - z]; } };

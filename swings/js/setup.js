@@ -5,11 +5,11 @@ import { R, COURT } from '../../site/js/play/path.js';
 import { turning, clearing, lofted } from './spin.js';
 
 export const BALL = { serve: [6.9, 7.2, 7.5], overhead: [5.6, 7.3, 8.4], forehand: [1.4, 3.0, 5.0], backhand: [1.4, 3.2, 5.2], 'forehand-lob': [1.2, 2.6, 4.8], 'backhand-lob': [1.2, 2.8, 5.0], 'forehand-volley': [2.2, 4.0, 5.8], 'backhand-volley': [2.2, 4.0, 5.8],
-  cutter: [6.0, 6.7, 7.5], roller: [3.4, 4.9, 5.6], 'forehand-dropshot': [3.4, 4.3, 5.6], 'backhand-dropshot': [3.4, 4.3, 5.4], 'forehand-dink': [2.4, 3.7, 5.0], 'backhand-dink': [2.4, 3.7, 4.8], tweener: [0.75, 0.9, 1.05] }; // how high the ball is met, in feet: low, middle, high
+  cutter: [6.1, 6.7, 7.4], roller: [3.4, 4.9, 5.6], 'forehand-dropshot': [3.4, 4.3, 5.6], 'backhand-dropshot': [3.4, 4.3, 5.4], 'forehand-dink': [2.4, 3.7, 5.0], 'backhand-dink': [2.4, 3.7, 4.8], tweener: [0.75, 0.9, 1.05], 'push-overhead': [4.5, 5.0, 5.7] }; // how high the ball is met, in feet: low, middle, high
 export const LEVELS = ['low', 'middle', 'high'], T = 1.7;
-export const heightOf = (stroke, level) => BALL[stroke][LEVELS.indexOf(level)];
+export const heightOf = (id, level) => (BALL[id] || BALL[SWINGS[id].stroke])[LEVELS.indexOf(level)];
 // a swing made for a narrower range of balls has only those levels
-export const suits = (id, level) => { const d = SWINGS[id], h = heightOf(d.stroke, level); return !d.heights || (h >= d.heights[0] - 0.05 && h <= d.heights[1] + 0.05); };
+export const suits = (id, level) => { const d = SWINGS[id], h = heightOf(id, level); return !d.heights || (h >= d.heights[0] - 0.05 && h <= d.heights[1] + 0.05); };
 
 /* ---------- where each shot is played from and where it goes, for a player at the near end. All of it is our reading of the shots, not measured
    z  how far from the net it is met.  to  where it lands, [across, along].  take  seconds in the air, at least.  clear  how far over the net, at least.  back, kick  the ball's turning, see spin.js
@@ -19,8 +19,8 @@ const SHOTS = {
   forehand: { z: 23.5, to: [3, -17], take: 0.75, clear: 0.4 }, backhand: { z: 23.5, to: [-3, -17], take: 0.75, clear: 0.4 }, 'forehand-lob': { z: 24, to: [2, -18], apex: 24 }, 'backhand-lob': { z: 24, to: [2, -18], apex: 24 },
   'forehand-volley': { z: 7.5, to: [4, -18], take: 0.62, clear: 0.6 }, 'backhand-volley': { z: 7.5, to: [-4, -18], take: 0.62, clear: 0.6 },
   'standard-cutter': { z: 3.4, to: [6, -4.2], take: 0.34, clear: 0.2, back: 230, kick: 130, lob: 1.8, lands: [2.5, 5] },
-  'open-face-cutter': { z: 14, to: [1.5, -17.5], take: 1.05, clear: 1.2, back: 140, lob: 2.1, lands: [14, 21] },
-  'open-stance-cutter': { z: 9, to: [5.5, -13], take: 0.55, clear: 0.4, back: 60, kick: 170, lob: 1.5, lands: [10, 16] },
+  'push-overhead': { z: 14, to: [1.5, -18], take: 0.95, clear: 1.5, back: 70, lob: 2.1, lands: [14, 21] },
+  'light-slice-overhead': { z: 8, to: [7.5, -10], take: 0.50, clear: 0.4, back: 60, kick: 90, lob: 1.8, lands: [7, 13] },
   'brushed-roller': { z: 8, to: [1.5, -17], take: 0.42, clear: 0.35, back: -260, lob: 1.7, lands: [12, 21] },
   'still-dropshot': { z: 6, to: [1.6, -3.4], take: 0.50, clear: 0.25, back: 150, lands: [1.5, 5] }, 'still-backhand-dropshot': { z: 6, to: [-1.6, -3.4], take: 0.50, clear: 0.25, back: 150, lands: [1.5, 5] },
   'push-dink': { z: 7.5, to: [2, -11], take: 0.72, clear: 0.6, back: 30, lands: [8, 13] }, 'push-backhand-dink': { z: 7.5, to: [-2, -11], take: 0.72, clear: 0.6, back: 30, lands: [8, 13] },
