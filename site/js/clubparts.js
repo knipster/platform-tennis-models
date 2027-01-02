@@ -27,7 +27,7 @@ export function drawn(hf, res = 250, [wx, wz] = [warp, warp]) {
 export function frame(s, x, z, yaw) {
   const c = Math.cos(yaw), n = Math.sin(yaw), f = { x, z, c, s: n }, m = at(x, 0, z, yaw), out = (u, v) => [x + u * c + v * n, z - u * n + v * c], p = { m, yaw, out, b: new Batch(), walls: [], floors: [], ramps: [], warmPts: [], hf: (u, v) => s.hf(...out(u, v)) };
   p.in = (X, Z) => [(X - x) * c - (Z - z) * n, (X - x) * n + (Z - z) * c];
-  p.done = () => { s.b.append(p.b, m); for (const w of p.walls) s.walls.push([...out(w[0], w[1]), ...out(w[2], w[3]), w[4]]); for (const q of p.floors) s.floors.push([q[0], q[1], q[2], q[3], q[4], f, q[6]]); for (const r of p.ramps) s.ramps.push([r[0], r[1], r[2], r[3], r[4], r[5], r[6], f]); for (const q of p.warmPts) s.warmPts.push(q.clone().applyMatrix4(m)); }; return p;
+  p.done = () => { s.b.append(p.b, m); for (const w of p.walls) s.walls.push([...out(w[0], w[1]), ...out(w[2], w[3]), w[4], w[5]]); for (const q of p.floors) s.floors.push([q[0], q[1], q[2], q[3], q[4], f, q[6]]); for (const r of p.ramps) s.ramps.push([r[0], r[1], r[2], r[3], r[4], r[5], r[6], f]); for (const q of p.warmPts) s.warmPts.push(q.clone().applyMatrix4(m)); }; return p;
 }
 // a slab from (x0, z0) to (x1, z1) that runs along `axis` from height a to height b, and can be walked on
 export function ramp(s, x0, z0, x1, z1, axis, a, b, color = '#b9b3a6', k = 'solid') { const X = (x0 + x1) / 2, Z = (z0 + z1) / 2; if (axis === 'x') s.b.bar(k, [x0, a - 0.14, Z], [x1, b - 0.14, Z], z1 - z0, 0.28, { color }); else s.b.bar(k, [X, a - 0.14, z0], [X, b - 0.14, z1], x1 - x0, 0.28, { color }); s.ramps.push([x0, z0, x1, z1, axis, a, b]); }

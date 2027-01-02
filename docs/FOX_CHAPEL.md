@@ -15,7 +15,8 @@ In `site/js/foxchapel.js` x runs across the tennis courts and z along them, in f
 | Place, angle and height of the five paddle courts | Height of the lane, the parking and the pool | Blue courts, green surrounds, black frames, six lights a court | The numbers of all eight courts |
 | Place of the nine tennis courts and outline of their fences | Outline, eaves and ridge of the hut | The hut's gable, siding, band of windows and patio behind clear curtains | Which sides the doors are on, and most of the steps |
 | | The red-brown decking and the viewing platform | Wooden rails, bath house, snack hut, terrace, brick plaza and hedge | Inside of the hut, and its back |
-| | Pool, playground, clubhouse roof, paths, lots and roads | Rows of parked cars | Walls and heights of the clubhouse, of which only the roof was seen, and the depth and posts of its upper deck |
+| The end of the clubhouse that faces the tennis courts: its deck, stairs, posts, gable and roofs | Pool, playground, clubhouse roof, paths, lots and roads | Rows of parked cars, the clubhouse's siding and colors | The back and the far side of the clubhouse, the doors and windows behind the railings, and its tables |
+| The timber steps from the brick path | The lawn round the clubhouse | | |
 | | | | The hills and single trees, with the height and shape of the grassy hill beside the temporary courts |
 | | | | **Everything temporary** but the deck beside the courts: places of the three courts, the tents, bar, tables and food trucks |
 
@@ -48,13 +49,30 @@ There are none to see: people stand on the hill south of the temporary courts in
 
 The Nationals are played in March: [March 17 to 20 in 2005](https://platformtennishalloffame.org/event/2005-national-championships/) at this club, and early March in later years. So the trees are bare, the lawns are still tan, the tennis nets are down and the pools are covered. There is no snow, to let the brick paths and the tennis courts show.
 
-## The clubhouse deck
+## The clubhouse
 
-The upper floor has a deck along the whole side facing the pool, under the roof, and round the corner along the end facing the tennis courts, with stairs down from the middle of that end. The satellite view shows bare rafters over the head of the stairs, probably in the middle of being built, so that part is drawn with its roof on. At the other end, the back, it goes on round the corner: stairs down to the pool, a square place for a table, then a rounded edge along the wing with the green awnings and behind it. Where it runs is from a sketch made for this project, and at the back from a satellite view. How deep it is and what it looks like is a guess. The back wall is red in the satellite view. The colors of the other walls are a guess. `node tools/walktest.mjs foxchapelDeck` walks up the stairs and along all of it.
+The end facing the tennis courts and the pool side were drawn from two photos taken from the brick path in the winter of 2026 to 2027. Both cameras were solved together with the corners of the roof, the deck and the posts, with the length of the roof from the satellite views as the scale. Points seen in both photos then fell within about 5 pixels of 2,576, most of them within 2. A check that was not put in: the railing came out 3 ft 6 in high. The photos themselves are not in this repo.
+
+| Part | Size |
+|---|---|
+| Upper floor and deck | 11 ft over the concrete walk |
+| Upper landing | 8 ft 2 in up, about 6 ft 8 in by 4 ft 7 in |
+| Lower landing | 2 ft 6 in up, standing about 3 ft 7 in further out |
+| Deck | 13 ft 6 in deep at the stairs, 16 ft 8 in further right, with the corner cut off where it meets the balcony |
+| Balcony | 9 ft deep, nine pairs of posts 9 ft 7 in apart |
+| Eaves and ridge | about 22 ft 4 in and 34 ft 6 in |
+
+- From the deck a short flight comes down towards the courts to the upper landing, a long one goes right along the wall to the lower landing, and four steps lead to the walk.
+- The small roof over the left part of the deck is green metal on a beam of natural wood. New lumber holds up the deck behind its two brown corner posts.
+- The walk stands 5 ft over the brick path, so the timber steps up to it have nine risers, with a deeper brick one in the middle. The lawn rises to the left of the stairs, and is 5 ft 6 in over the walk at the corner of the house. How it goes on behind the house is a guess.
+- The two big trees in front stand where the photos have them. Left out: a covered object under the deck, the lamp post, the string lights, the grasses and birches by the wall, and the wooden fence by the pool.
+- At the other end, the back, only the satellite view helps: a deck round the corner with stairs down to the pool, a square place for a table, then a rounded edge along the wing with the green awnings and behind it.
+
+Everything is in `clubhouse()`, on a ruler of its own: see `HOUSE`, `WALK` and `TIMBER`. `node tools/walktest.mjs foxchapelDeck,foxchapelWalk` walks up the timber steps and the stairs and along the whole deck, and then underneath it. For that a wall in `walk.js` can now start at some height, like a railing you walk under.
 
 ## Changing it
 
-- Courts, lots, roads, paths, pools and hedges are the lists at the top of `site/js/foxchapel.js`. The lie of the land is `land(x, z)`, from a few profiles along x.
+- Courts, lots, roads, paths, pools and hedges are the lists at the top of `site/js/foxchapel.js`. The lie of the land is `land(x, z)`, from a few profiles along x, with `RISE` for the lawn by the clubhouse.
 - `championship()` builds everything temporary around the courts in `TEMP`. `BANK` is the hill to watch from, and `onTheHill()` puts the people on it.
 - `yaw` in `COURTS` turns a court, in degrees.
 - `node tools/walktest.mjs foxchapel,foxchapelHill` walks from the brick path onto the three temporary courts, up the hill beside them and through the tent, then up the hill to the other five and into the hut.
